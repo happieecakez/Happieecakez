@@ -1,0 +1,44 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --background: #FBF9F5;
+    --foreground: #22100B;
+  }
+
+  html {
+    scroll-behavior: smooth;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  body {
+    background-color: var(--background);
+    color: var(--foreground);
+    overflow-x: hidden;
+    selection-background-color: #DF9C88;
+    selection-color: #22100B;
+  }
+
+  ::selection {
+    background-color: #EEBFB0;
+    color: #22100B;
+  }
+
+  /* Accessible focus rings */
+  :focus-visible {
+    outline: 2px solid #5A342B;
+    outline-offset: 2px;
+  }
+}
+
+/* Delicate subtle paper grain texture */
+.bg-parchment-pattern {
+  background-color: #FAF7F2;
+  background-image: radial-gradient(#44241C 0.5px, transparent 0.5px), radial-gradient(#44241C 0.5px, #FAF7F2 0.5px);
+  background-size: 20px 20px;
+  background-position: 0 0, 10px 10px;
+  background-opacity: 0.02;
+}
