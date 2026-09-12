@@ -74,6 +74,7 @@ export const WhatsAppButton: React.FC<WhatsAppButtonProps> = ({
       data: {
         productName: productOrder.productName,
         weight: productOrder.weight,
+        priceShown: productOrder.priceShown,
         eggless: productOrder.eggless,
         quantity: productOrder.quantity,
         offerName: productOrder.offerName,
@@ -123,3 +124,5 @@ export const WhatsAppButton: React.FC<WhatsAppButtonProps> = ({
     </BaseWhatsAppButton>
   );
 };
+
+export default WhatsAppButton;

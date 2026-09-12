@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Offer, OfferStatus } from "@/types/offer";
 import { Product } from "@/types/product";
-import { getOfferStatus } from "@/lib/data/adminStore";
+import { getOfferStatus } from "@/lib/utils";
 import {
   Search,
   Plus,

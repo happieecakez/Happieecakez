@@ -94,7 +94,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Invalid type or action specified" }, { status: 400 });
   } catch (err) {
     console.error("[Admin Customization POST]", err);
-    return NextResponse.json({ error: "Failed to process request" }, { status: 500 });
+    return NextResponse.json({ error: err instanceof Error ? err.message : "Failed to process request" }, { status: 500 });
   }
 }
 
@@ -130,6 +130,6 @@ export async function PUT(req: NextRequest) {
     return NextResponse.json({ error: "Invalid type specified" }, { status: 400 });
   } catch (err) {
     console.error("[Admin Customization PUT]", err);
-    return NextResponse.json({ error: "Failed to update item" }, { status: 500 });
+    return NextResponse.json({ error: err instanceof Error ? err.message : "Failed to update item" }, { status: 500 });
   }
 }

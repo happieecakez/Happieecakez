@@ -1,6 +1,6 @@
 import { BUSINESS_CONFIG } from "@/config/business";
 import { CreateEnquiryInput } from "@/types/enquiry";
-import { trackClientEvent } from "@/lib/analytics/events";
+import { trackClientEvent } from "@/lib/analytics/client";
 import { AnalyticsEventName } from "@/types/analytics";
 
 /**

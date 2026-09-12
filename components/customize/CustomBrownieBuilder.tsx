@@ -12,7 +12,13 @@ import {
   OccasionOption,
   CustomizationState,
 } from "@/types/customization";
-import { visualToppings } from "@/data/customizationAssets";
+import {
+  visualBrownieStyles,
+  visualFlavours,
+  visualToppings,
+  visualOccasions,
+} from "@/data/customizationAssets";
+import { weightOptions, customizationAddOns } from "@/data/customization";
 import { CustomizeProgress } from "./CustomizeProgress";
 import { StyleStep } from "./StyleStep";
 import { FlavourStep } from "./FlavourStep";
@@ -24,7 +30,7 @@ import { ReviewStep } from "./ReviewStep";
 import { CustomizationSummary } from "./CustomizationSummary";
 import { CustomizationNavigation } from "./CustomizationNavigation";
 import { EnquirySuccessModal } from "./EnquirySuccessModal";
-import { trackClientEvent } from "@/lib/analytics/events";
+import { trackClientEvent } from "@/lib/analytics/client";
 
 const STORAGE_KEY = "happiee_cakez_custom_builder";
 
@@ -116,30 +122,37 @@ export const CustomBrownieBuilder: React.FC<CustomBrownieBuilderProps> = ({
     }
   }, [state, currentStep, isHydrated]);
 
+  const styles = initialStyles && initialStyles.length > 0 ? initialStyles : visualBrownieStyles;
+  const flavours = initialFlavours && initialFlavours.length > 0 ? initialFlavours : visualFlavours;
+  const toppings = initialToppings && initialToppings.length > 0 ? initialToppings : visualToppings;
+  const weights = initialWeights && initialWeights.length > 0 ? initialWeights : weightOptions;
+  const addOns = initialAddOns && initialAddOns.length > 0 ? initialAddOns : customizationAddOns;
+  const occasions = initialOccasions && initialOccasions.length > 0 ? initialOccasions : visualOccasions;
+
   // Derived selections
   const currentStyle =
-    initialStyles.find((s) => s.id === state.styleId) || initialStyles[0];
+    styles.find((s) => s.id === state.styleId) || styles[0] || visualBrownieStyles[0];
 
   const currentFlavour =
-    initialFlavours.find((f) => f.id === state.flavourId) || initialFlavours[0];
+    flavours.find((f) => f.id === state.flavourId) || flavours[0] || visualFlavours[0];
 
-  const compatibleToppings = initialToppings.filter(
+  const compatibleToppings = toppings.filter(
     (t) =>
       !t.compatibleStyles ||
       t.compatibleStyles.length === 0 ||
       t.compatibleStyles.includes(state.styleId)
   );
 
-  const selectedToppingObjects = initialToppings.filter((t) =>
+  const selectedToppingObjects = toppings.filter((t) =>
     state.selectedToppings?.includes(t.id)
   );
 
-  const currentOccasion = initialOccasions.find(
+  const currentOccasion = occasions.find(
     (o) => o.id === state.occasion || o.name === state.occasion
   );
 
-  const styleWeights = initialWeights.filter((w) =>
-    currentStyle.supportedWeights
+  const styleWeights = weights.filter((w) =>
+    currentStyle?.supportedWeights && currentStyle.supportedWeights.length > 0
       ? currentStyle.supportedWeights.includes(w.id)
       : true
   );
@@ -147,24 +160,24 @@ export const CustomBrownieBuilder: React.FC<CustomBrownieBuilderProps> = ({
   const currentWeight =
     styleWeights.find((w) => w.id === state.weightId) ||
     styleWeights[0] ||
-    initialWeights[0];
+    weights[0];
 
-  const selectedAddOnObjects = initialAddOns.filter((a) =>
+  const selectedAddOnObjects = addOns.filter((a) =>
     state.selectedExtras.includes(a.id)
   );
 
   // When style changes, ensure valid weight and clean irrelevant toppings & personalisation
   const handleSelectStyle = (styleId: string) => {
-    const newStyle = initialStyles.find((s) => s.id === styleId);
+    const newStyle = styles.find((s) => s.id === styleId);
     let newWeightId = state.weightId;
 
-    if (newStyle && newStyle.supportedWeights.length > 0) {
+    if (newStyle && newStyle.supportedWeights && newStyle.supportedWeights.length > 0) {
       if (!newStyle.supportedWeights.includes(newWeightId)) {
         newWeightId = newStyle.supportedWeights[0];
       }
     }
 
-    const newCompatibleToppingIds = initialToppings
+    const newCompatibleToppingIds = toppings
       .filter(
         (t) =>
           !t.compatibleStyles ||
@@ -204,13 +217,20 @@ export const CustomBrownieBuilder: React.FC<CustomBrownieBuilderProps> = ({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           styleId: state.styleId,
+          styleName: currentStyle?.name,
+          shape: currentStyle?.name,
           flavourId: state.flavourId,
+          flavourName: currentFlavour?.isCustom ? state.customFlavourText : currentFlavour?.name,
           customFlavourText: state.customFlavourText,
+          weightId: state.weightId,
+          size: currentWeight?.label || "500g",
           selectedToppings: state.selectedToppings,
           selectedExtras: state.selectedExtras,
+          decorations: selectedAddOnObjects.map((a) => a.name),
           personalisationText: state.personalisationText,
           isEggless: state.isEggless,
-          occasion: state.occasion,
+          theme: state.occasion || currentOccasion?.name,
+          occasion: state.occasion || currentOccasion?.name,
         }),
       });
 
@@ -413,7 +433,7 @@ export const CustomBrownieBuilder: React.FC<CustomBrownieBuilderProps> = ({
             >
               {currentStep === 1 && (
                 <StyleStep
-                  styles={initialStyles}
+                  styles={styles}
                   selectedStyleId={state.styleId}
                   onSelectStyle={handleSelectStyle}
                 />
@@ -421,7 +441,7 @@ export const CustomBrownieBuilder: React.FC<CustomBrownieBuilderProps> = ({
 
               {currentStep === 2 && (
                 <FlavourStep
-                  flavours={initialFlavours}
+                  flavours={flavours}
                   selectedFlavourId={state.flavourId}
                   customFlavourText={state.customFlavourText}
                   onSelectFlavour={(id) => {
@@ -476,7 +496,7 @@ export const CustomBrownieBuilder: React.FC<CustomBrownieBuilderProps> = ({
               {currentStep === 5 && (
                 <PersonaliseStep
                   style={currentStyle}
-                  flavours={initialFlavours}
+                  flavours={flavours}
                   personalisationText={state.personalisationText || ""}
                   isEggless={state.isEggless}
                   quantity={state.quantity}
@@ -507,8 +527,8 @@ export const CustomBrownieBuilder: React.FC<CustomBrownieBuilderProps> = ({
 
               {currentStep === 6 && (
                 <ExtrasStep
-                  addOns={initialAddOns}
-                  occasions={initialOccasions}
+                  addOns={addOns}
+                  occasions={occasions}
                   selectedExtras={state.selectedExtras}
                   selectedOccasion={state.occasion}
                   preferredDate={state.preferredDate}
@@ -619,4 +639,6 @@ export const CustomBrownieBuilder: React.FC<CustomBrownieBuilderProps> = ({
     </div>
   );
 };
+
+export default CustomBrownieBuilder;
 

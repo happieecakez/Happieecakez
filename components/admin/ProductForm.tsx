@@ -4,7 +4,7 @@ import React, { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { Product, Category } from "@/types/product";
-import { slugify } from "@/lib/data/adminStore";
+import { slugify } from "@/lib/utils";
 import {
   ArrowLeft,
   Save,

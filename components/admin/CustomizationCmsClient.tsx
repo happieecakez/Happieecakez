@@ -54,7 +54,9 @@ export default function CustomizationCmsClient({
   const [newDescription, setNewDescription] = useState("");
   const [newImage, setNewImage] = useState("");
   const [newCategory, setNewCategory] = useState<ToppingCategory>("crunch");
+  const [newPriceAdjustment, setNewPriceAdjustment] = useState<number>(0);
   const [isCreating, setIsCreating] = useState(false);
+  const [toppingCategoryFilter, setToppingCategoryFilter] = useState<"all" | ToppingCategory>("all");
 
   // Toggle active state for topping
   const handleToggleToppingActive = async (topping: CustomizationTopping) => {
@@ -122,6 +124,7 @@ export default function CustomizationCmsClient({
             ? "https://images.unsplash.com/photo-1589218436045-ee320057f443?auto=format&fit=crop&w=500&q=80"
             : "https://images.unsplash.com/photo-1541781774459-bb2af2f05b55?auto=format&fit=crop&w=600&q=80"),
           category: newCategory,
+          priceAdjustment: newPriceAdjustment,
           active: true,
         },
       };
@@ -143,6 +146,7 @@ export default function CustomizationCmsClient({
         setNewName("");
         setNewDescription("");
         setNewImage("");
+        setNewPriceAdjustment(0);
         setFeedback(`Created "${json.item.name}" successfully!`);
         setTimeout(() => setFeedback(""), 3000);
       }
@@ -220,68 +224,100 @@ export default function CustomizationCmsClient({
       {/* TAB 1: TOPPINGS */}
       {activeTab === "toppings" && (
         <div className="space-y-4">
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-            {toppings.map((top) => (
-              <div
-                key={top.id}
-                className="bg-cream-50 rounded-2xl border border-cocoa-900/10 overflow-hidden shadow-xs flex flex-col justify-between"
+          {/* Subcategory Pills */}
+          <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
+            {[
+              { id: "all", label: "All Items" },
+              { id: "nuts", label: "Gourmet Nuts" },
+              { id: "crunch", label: "Crunch & Biscuits" },
+              { id: "drizzle", label: "Artisanal Drizzles" },
+              { id: "spread", label: "Gourmet Spreads" },
+              { id: "decoration", label: "Festive Decor" },
+            ].map((cat) => (
+              <button
+                key={cat.id}
+                type="button"
+                onClick={() => setToppingCategoryFilter(cat.id as typeof toppingCategoryFilter)}
+                className={`px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition-all ${
+                  toppingCategoryFilter === cat.id
+                    ? "bg-cocoa-900 text-cream-50 shadow-soft"
+                    : "bg-cream-100/70 text-cocoa-800 hover:bg-cream-100"
+                }`}
               >
-                <div className="relative aspect-16/9 w-full bg-parchment-medium/50 overflow-hidden">
-                  <Image
-                    src={top.image}
-                    alt={top.name}
-                    fill
-                    sizes="(max-width: 640px) 100vw, 300px"
-                    className="object-cover"
-                  />
-                  <div className="absolute top-2.5 right-2.5">
-                    <span
-                      className={`text-[9px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full shadow-xs ${
-                        top.active ? "bg-sage-100 text-sage-800 border border-sage-200" : "bg-zinc-100 text-zinc-600"
-                      }`}
-                    >
-                      {top.active ? "Active" : "Hidden"}
-                    </span>
-                  </div>
-                  <div className="absolute bottom-2.5 left-2.5">
-                    <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-md bg-cream-50/90 text-cocoa-900 backdrop-blur-xs">
-                      {top.category}
-                    </span>
-                  </div>
-                </div>
-
-                <div className="p-4 space-y-2 flex-1 flex flex-col justify-between">
-                  <div>
-                    <h4 className="font-serif text-sm font-semibold text-cocoa-950">
-                      {top.name}
-                    </h4>
-                    <p className="text-[11px] text-cocoa-700/80 line-clamp-2 mt-0.5">
-                      {top.description}
-                    </p>
-                  </div>
-
-                  <div className="pt-2 border-t border-cocoa-900/5 flex items-center justify-between text-xs">
-                    <span className="text-[10px] text-cocoa-700/60 font-mono">
-                      Order: {top.sortOrder}
-                    </span>
-
-                    <button
-                      type="button"
-                      disabled={savingId === top.id}
-                      onClick={() => handleToggleToppingActive(top)}
-                      className={`inline-flex items-center gap-1 text-[11px] font-semibold px-2.5 py-1 rounded-xl transition-colors ${
-                        top.active
-                          ? "bg-rose-50 text-rose-800 hover:bg-rose-100 border border-rose-200"
-                          : "bg-sage-50 text-sage-800 hover:bg-sage-100 border border-sage-200"
-                      }`}
-                    >
-                      {top.active ? <EyeOff className="w-3 h-3" /> : <Eye className="w-3 h-3" />}
-                      <span>{top.active ? "Hide from Customizer" : "Make Visible"}</span>
-                    </button>
-                  </div>
-                </div>
-              </div>
+                {cat.label}
+              </button>
             ))}
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            {toppings
+              .filter((top) => toppingCategoryFilter === "all" || top.category === toppingCategoryFilter)
+              .map((top) => (
+                <div
+                  key={top.id}
+                  className="bg-cream-50 rounded-2xl border border-cocoa-900/10 overflow-hidden shadow-xs flex flex-col justify-between"
+                >
+                  <div className="relative aspect-16/9 w-full bg-parchment-medium/50 overflow-hidden">
+                    <Image
+                      src={top.image}
+                      alt={top.name}
+                      fill
+                      sizes="(max-width: 640px) 100vw, 300px"
+                      className="object-cover"
+                    />
+                    <div className="absolute top-2.5 right-2.5">
+                      <span
+                        className={`text-[9px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full shadow-xs ${
+                          top.active ? "bg-sage-100 text-sage-800 border border-sage-200" : "bg-zinc-100 text-zinc-600"
+                        }`}
+                      >
+                        {top.active ? "Active" : "Hidden"}
+                      </span>
+                    </div>
+                    <div className="absolute bottom-2.5 left-2.5 flex items-center gap-1.5">
+                      <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-md bg-cream-50/90 text-cocoa-900 backdrop-blur-xs">
+                        {top.category}
+                      </span>
+                      {Boolean(top.priceAdjustment && top.priceAdjustment > 0) && (
+                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-cocoa-900 text-cream-50 shadow-xs">
+                          +₹{top.priceAdjustment}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="p-4 space-y-2 flex-1 flex flex-col justify-between">
+                    <div>
+                      <h4 className="font-serif text-sm font-semibold text-cocoa-950">
+                        {top.name}
+                      </h4>
+                      <p className="text-[11px] text-cocoa-700/80 line-clamp-2 mt-0.5">
+                        {top.description}
+                      </p>
+                    </div>
+
+                    <div className="pt-2 border-t border-cocoa-900/5 flex items-center justify-between text-xs">
+                      <span className="text-[10px] text-cocoa-700/60 font-mono">
+                        Order: {top.sortOrder}
+                      </span>
+
+                      <button
+                        type="button"
+                        disabled={savingId === top.id}
+                        onClick={() => handleToggleToppingActive(top)}
+                        className={`inline-flex items-center gap-1 text-[11px] font-semibold px-2.5 py-1 rounded-xl transition-colors ${
+                          top.active
+                            ? "bg-rose-50 text-rose-800 hover:bg-rose-100 border border-rose-200"
+                            : "bg-sage-50 text-sage-800 hover:bg-sage-100 border border-sage-200"
+                        }`}
+                      >
+                        {top.active ? <EyeOff className="w-3 h-3" /> : <Eye className="w-3 h-3" />}
+                        <span>{top.active ? "Hide from Customizer" : "Make Visible"}</span>
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              ))}
           </div>
         </div>
       )}
@@ -479,22 +515,38 @@ export default function CustomizationCmsClient({
               </div>
 
               {newItemType === "topping" && (
-                <div className="space-y-1">
-                  <label className="font-semibold text-cocoa-900 uppercase text-[10px] tracking-wider block">
-                    Topping Category
-                  </label>
-                  <select
-                    value={newCategory}
-                    onChange={(e) => setNewCategory(e.target.value as ToppingCategory)}
-                    className="w-full bg-parchment-light border border-cocoa-900/15 rounded-xl px-3 py-2 text-cocoa-950 focus:outline-none focus:ring-2 focus:ring-cocoa-700"
-                  >
-                    <option value="nuts">Gourmet Nuts</option>
-                    <option value="crunch">Crunch & Biscuits</option>
-                    <option value="drizzle">Artisanal Drizzle</option>
-                    <option value="spread">Gourmet Spread</option>
-                    <option value="decoration">Festive Decor</option>
-                  </select>
-                </div>
+                <>
+                  <div className="space-y-1">
+                    <label className="font-semibold text-cocoa-900 uppercase text-[10px] tracking-wider block">
+                      Topping Category
+                    </label>
+                    <select
+                      value={newCategory}
+                      onChange={(e) => setNewCategory(e.target.value as ToppingCategory)}
+                      className="w-full bg-parchment-light border border-cocoa-900/15 rounded-xl px-3 py-2 text-cocoa-950 focus:outline-none focus:ring-2 focus:ring-cocoa-700"
+                    >
+                      <option value="nuts">Gourmet Nuts</option>
+                      <option value="crunch">Crunch & Biscuits</option>
+                      <option value="drizzle">Artisanal Drizzle</option>
+                      <option value="spread">Gourmet Spread</option>
+                      <option value="decoration">Festive Decor</option>
+                    </select>
+                  </div>
+
+                  <div className="space-y-1">
+                    <label className="font-semibold text-cocoa-900 uppercase text-[10px] tracking-wider block">
+                      Price Adjustment (₹)
+                    </label>
+                    <input
+                      type="number"
+                      min={0}
+                      value={newPriceAdjustment}
+                      onChange={(e) => setNewPriceAdjustment(Number(e.target.value) || 0)}
+                      placeholder="0 (leave 0 if included in base)"
+                      className="w-full bg-parchment-light border border-cocoa-900/15 rounded-xl px-3 py-2 text-cocoa-950 focus:outline-none focus:ring-2 focus:ring-cocoa-700"
+                    />
+                  </div>
+                </>
               )}
 
               <div className="space-y-1">

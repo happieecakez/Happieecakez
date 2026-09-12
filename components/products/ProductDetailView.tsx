@@ -41,6 +41,28 @@ export const ProductDetailView: React.FC<ProductDetailViewProps> = ({
   const [isEggless, setIsEggless] = useState<boolean>(product.egglessAvailable);
   const [quantity, setQuantity] = useState<number>(1);
 
+  // Derive current variant
+  const selectedVariant = product.variants?.find((v) => v.weight === selectedWeight);
+
+  // Dynamic price calculation based on selected weight
+  let displayedPriceText = "";
+  let isAvailable = product.active !== false;
+
+  if (selectedVariant) {
+    if (selectedVariant.available === false) {
+      isAvailable = false;
+    }
+    if (selectedVariant.price !== null && selectedVariant.price !== undefined) {
+      displayedPriceText = `₹${selectedVariant.price}`;
+    } else {
+      displayedPriceText = selectedVariant.priceLabel || "Price on enquiry";
+    }
+  } else if (product.price !== null && product.price !== undefined) {
+    displayedPriceText = `₹${product.price}`;
+  } else {
+    displayedPriceText = product.priceLabel || "Price on enquiry";
+  }
+
   const incrementQty = () => setQuantity((prev) => prev + 1);
   const decrementQty = () => setQuantity((prev) => (prev > 1 ? prev - 1 : 1));
 
@@ -54,6 +76,7 @@ export const ProductDetailView: React.FC<ProductDetailViewProps> = ({
   const productOrder = {
     productName: product.name,
     weight: selectedWeight || undefined,
+    priceShown: displayedPriceText,
     eggless: product.egglessAvailable ? isEggless : undefined,
     quantity,
     offerName: activeOffer ? activeOffer.title : undefined,
@@ -153,13 +176,13 @@ export const ProductDetailView: React.FC<ProductDetailViewProps> = ({
             </p>
           )}
 
-          {/* Price Label (No fake prices) */}
+          {/* Price Label (Dynamic per weight) */}
           <div className="flex items-center gap-3 pt-1">
-            <span className="font-serif text-2xl font-semibold text-cocoa-950">
-              {product.price ? `₹${product.price}` : product.priceLabel || "Price on enquiry"}
+            <span className="font-serif text-2xl sm:text-3xl font-semibold text-cocoa-950">
+              {displayedPriceText}
             </span>
-            <span className="text-xs text-cocoa-700/80 uppercase tracking-wider">
-              • Direct WhatsApp Quote
+            <span className="text-xs text-cocoa-700/80 uppercase tracking-wider font-medium">
+              {isAvailable ? "• Direct WhatsApp Order" : "• Enquire on WhatsApp for Availability"}
             </span>
           </div>
 
@@ -222,24 +245,52 @@ export const ProductDetailView: React.FC<ProductDetailViewProps> = ({
           {/* Interactive Option 1: Weight Selector */}
           {availableWeights.length > 0 && (
             <div className="pt-2">
-              <span className="text-xs uppercase tracking-wider font-semibold text-cocoa-900 block mb-2">
-                Choose Size / Portions:
-              </span>
+              <div className="flex items-center justify-between mb-2">
+                <span className="text-xs uppercase tracking-wider font-semibold text-cocoa-900">
+                  Choose Size / Portions:
+                </span>
+                {selectedWeight && (
+                  <span className="text-xs text-cocoa-700/80">
+                    Selected: <strong className="text-cocoa-950">{selectedWeight}</strong>
+                  </span>
+                )}
+              </div>
               <div className="flex flex-wrap gap-2">
-                {availableWeights.map((w, idx) => (
-                  <button
-                    key={idx}
-                    type="button"
-                    onClick={() => setSelectedWeight(w)}
-                    className={`text-xs font-medium px-4 py-2 rounded-xl border transition-all cursor-pointer ${
-                      selectedWeight === w
-                        ? "bg-cocoa-900 text-cream-50 border-cocoa-900 shadow-soft"
-                        : "bg-cream-50 text-cocoa-900 border-cocoa-900/15 hover:bg-cream-100"
-                    }`}
-                  >
-                    {w}
-                  </button>
-                ))}
+                {availableWeights.map((w, idx) => {
+                  const v = product.variants?.find((item) => item.weight === w);
+                  const isSelected = selectedWeight === w;
+                  const vPrice =
+                    v?.price !== null && v?.price !== undefined
+                      ? `₹${v.price}`
+                      : v?.priceLabel || "";
+                  const isUnavailable = v?.available === false;
+
+                  return (
+                    <button
+                      key={idx}
+                      type="button"
+                      onClick={() => setSelectedWeight(w)}
+                      className={`text-xs font-medium px-4 py-2.5 rounded-xl border transition-all cursor-pointer flex items-center gap-2 ${
+                        isSelected
+                          ? "bg-cocoa-900 text-cream-50 border-cocoa-900 shadow-soft"
+                          : isUnavailable
+                          ? "bg-cream-100 text-cocoa-400 border-cocoa-900/10 line-through opacity-70"
+                          : "bg-cream-50 text-cocoa-900 border-cocoa-900/15 hover:bg-cream-100"
+                      }`}
+                    >
+                      <span className="font-semibold">{w}</span>
+                      {vPrice && (
+                        <span
+                          className={`text-[11px] ${
+                            isSelected ? "text-cream-200" : "text-cocoa-700 font-medium"
+                          }`}
+                        >
+                          ({vPrice})
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
               </div>
             </div>
           )}

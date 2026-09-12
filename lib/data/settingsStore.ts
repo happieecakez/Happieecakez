@@ -1,6 +1,8 @@
+import { cache } from "react";
 import { SiteSettings } from "@/types/settings";
 import { BUSINESS_CONFIG } from "@/config/business";
-import { getSupabaseClient } from "@/lib/supabase/client";
+import { getSupabaseServerClient } from "@/lib/supabase/server";
+import { revalidatePath } from "next/cache";
 
 const globalStore = globalThis as unknown as {
   __happieeSettings?: SiteSettings;
@@ -54,21 +56,21 @@ if (!globalStore.__happieeSettings) {
   globalStore.__happieeSettings = { ...defaultSiteSettings };
 }
 
-export async function getSiteSettings(): Promise<SiteSettings> {
-  const supabase = getSupabaseClient();
+export const getSiteSettings = cache(async function getSiteSettings(): Promise<SiteSettings> {
+  const supabase = getSupabaseServerClient();
   if (supabase) {
     const { data, error } = await supabase
       .from("site_settings")
       .select("data")
       .eq("id", "current")
-      .single();
+      .maybeSingle();
     if (!error && data && data.data) {
       return { ...defaultSiteSettings, ...(data.data as Partial<SiteSettings>) };
     }
   }
 
   return { ...defaultSiteSettings, ...(globalStore.__happieeSettings || {}) };
-}
+});
 
 export async function updateSiteSettings(
   patch: Partial<SiteSettings>
@@ -80,14 +82,22 @@ export async function updateSiteSettings(
     updatedAt: new Date().toISOString(),
   };
 
-  const supabase = getSupabaseClient();
+  const supabase = getSupabaseServerClient();
   if (supabase) {
-    await supabase.from("site_settings").upsert({
+    const { error } = await supabase.from("site_settings").upsert({
       id: "current",
       data: updated,
       updated_at: updated.updatedAt,
     });
+    if (error) {
+      console.error("[updateSiteSettings] Supabase error:", error.message, error.hint);
+      throw new Error(`Failed to save site settings: ${error.message}`);
+    }
   }
+
+  try {
+    revalidatePath("/", "layout");
+  } catch {}
 
   globalStore.__happieeSettings = updated;
   return updated;

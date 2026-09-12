@@ -90,6 +90,15 @@ export const FlavoursSection: React.FC<FlavoursSectionProps> = ({ data }) => {
                   </div>
                 </div>
 
+                <div className="flex items-center gap-3 pt-1">
+                  <span className="font-serif text-2xl font-semibold text-cocoa-950">
+                    {featuredBox.price ? `₹${featuredBox.price}` : (featuredBox.priceLabel || "Price on enquiry")}
+                  </span>
+                  <span className="text-xs text-cocoa-700/80 uppercase tracking-wider">
+                    • {featuredBox.weights?.join(" / ")}
+                  </span>
+                </div>
+
                 <div className="pt-4 flex flex-col sm:flex-row items-stretch sm:items-center gap-3 w-full sm:w-auto">
                   <Link
                     href={`/brownies/${featuredBox.slug}`}
@@ -100,7 +109,13 @@ export const FlavoursSection: React.FC<FlavoursSectionProps> = ({ data }) => {
                   </Link>
 
                   <WhatsAppButton
-                    productName={featuredBox.name}
+                    productOrder={{
+                      productName: featuredBox.name,
+                      weight: featuredBox.weights?.[0],
+                      priceShown: featuredBox.price ? `₹${featuredBox.price}` : (featuredBox.priceLabel || "Price on enquiry"),
+                      eggless: featuredBox.egglessAvailable,
+                      quantity: 1,
+                    }}
                     variant="primary"
                     size="md"
                   >
@@ -176,20 +191,32 @@ export const FlavoursSection: React.FC<FlavoursSectionProps> = ({ data }) => {
                 </div>
 
                 <div className="mt-5 pt-4 border-t border-cocoa-900/10 flex items-center justify-between">
-                  <Link
-                    href={`/brownies/${item.slug}`}
-                    className="text-xs font-semibold uppercase tracking-wider text-cocoa-900 hover:text-cocoa-700 group-hover:underline"
-                  >
-                    View Brownie &rarr;
-                  </Link>
+                  <span className="text-xs font-semibold text-cocoa-950">
+                    {item.price ? `₹${item.price}` : (item.priceLabel || "Price on enquiry")}
+                  </span>
 
-                  <WhatsAppButton
-                    productName={item.name}
-                    size="sm"
-                    variant="subtle"
-                  >
-                    Enquire
-                  </WhatsAppButton>
+                  <div className="flex items-center gap-2">
+                    <Link
+                      href={`/brownies/${item.slug}`}
+                      className="text-xs font-semibold uppercase tracking-wider text-cocoa-900 hover:text-cocoa-700 group-hover:underline"
+                    >
+                      View &rarr;
+                    </Link>
+
+                    <WhatsAppButton
+                      productOrder={{
+                        productName: item.name,
+                        weight: item.weights?.[0],
+                        priceShown: item.price ? `₹${item.price}` : (item.priceLabel || "Price on enquiry"),
+                        eggless: item.egglessAvailable,
+                        quantity: 1,
+                      }}
+                      size="sm"
+                      variant="subtle"
+                    >
+                      Enquire
+                    </WhatsAppButton>
+                  </div>
                 </div>
               </div>
             ))}
@@ -252,20 +279,32 @@ export const FlavoursSection: React.FC<FlavoursSectionProps> = ({ data }) => {
                 </div>
 
                 <div className="shrink-0 flex flex-col items-end gap-2">
-                  <Link
-                    href={`/brownies/${item.slug}`}
-                    className="text-[11px] font-semibold text-cocoa-800 hover:text-cocoa-950 underline underline-offset-2"
-                  >
-                    View Brownie
-                  </Link>
+                  <span className="text-xs font-semibold text-cocoa-950">
+                    {item.price ? `₹${item.price}` : (item.priceLabel || "Price on enquiry")}
+                  </span>
 
-                  <WhatsAppButton
-                    productName={item.name}
-                    size="sm"
-                    variant="subtle"
-                  >
-                    Enquire
-                  </WhatsAppButton>
+                  <div className="flex items-center gap-2">
+                    <Link
+                      href={`/brownies/${item.slug}`}
+                      className="text-[11px] font-semibold text-cocoa-800 hover:text-cocoa-950 underline underline-offset-2"
+                    >
+                      View
+                    </Link>
+
+                    <WhatsAppButton
+                      productOrder={{
+                        productName: item.name,
+                        weight: item.weights?.[0],
+                        priceShown: item.price ? `₹${item.price}` : (item.priceLabel || "Price on enquiry"),
+                        eggless: item.egglessAvailable,
+                        quantity: 1,
+                      }}
+                      size="sm"
+                      variant="subtle"
+                    >
+                      Enquire
+                    </WhatsAppButton>
+                  </div>
                 </div>
               </div>
             ))}

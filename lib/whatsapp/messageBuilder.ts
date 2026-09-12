@@ -21,7 +21,7 @@ export function buildProductEnquiryMessage(data: ProductEnquiryData): string {
   const details: string[] = [];
 
   if (data.productName) {
-    details.push(`Product: ${data.productName.trim()}`);
+    details.push(data.productName.trim());
   }
   if (data.offerName && data.offerName.trim()) {
     details.push(`Special Offer: ${data.offerName.trim()}`);
@@ -29,47 +29,8 @@ export function buildProductEnquiryMessage(data: ProductEnquiryData): string {
   if (data.weight && data.weight.trim()) {
     details.push(`Weight: ${data.weight.trim()}`);
   }
-  if (data.eggless !== undefined) {
-    details.push(`Eggless: ${data.eggless ? "Yes" : "No"}`);
-  }
-  if (data.quantity && data.quantity > 0) {
-    details.push(`Quantity: ${data.quantity}`);
-  }
-
-  const header = "Hi Happiee-Cakez 👋";
-  const intro = "I'm interested in:";
-  const detailsBlock = details.join("\n");
-  const footer = "Please share the price and availability.";
-
-  return cleanBlocks([header, intro, detailsBlock, footer]);
-}
-
-export function buildCustomizationEnquiryMessage(data: CustomEnquiryData): string {
-  const header = "Hi Happiee-Cakez 👋";
-  const intro = "I'd like to enquire about a custom brownie.";
-
-  const details: string[] = [];
-
-  if (data.offerName && data.offerName.trim()) {
-    details.push(`Offer: ${data.offerName.trim()}`);
-  }
-  if (data.style && data.style.trim()) {
-    details.push(`Style: ${data.style.trim()}`);
-  }
-  if (data.text && data.text.trim()) {
-    details.push(`Number/Text: ${data.text.trim()}`);
-  }
-  if (data.flavour && data.flavour.trim()) {
-    details.push(`Flavour: ${data.flavour.trim()}`);
-  }
-  if (data.customFlavour && data.customFlavour.trim()) {
-    details.push(`Custom flavour: ${data.customFlavour.trim()}`);
-  }
-  if (data.toppings && data.toppings.length > 0) {
-    details.push(`Toppings: ${data.toppings.filter(Boolean).join(", ")}`);
-  }
-  if (data.weight && data.weight.trim()) {
-    details.push(`Weight: ${data.weight.trim()}`);
+  if (data.priceShown && data.priceShown.trim()) {
+    details.push(`Price shown: ${data.priceShown.trim()}`);
   }
   if (data.eggless !== undefined) {
     details.push(`Eggless: ${data.eggless ? "Yes" : "No"}`);
@@ -77,24 +38,83 @@ export function buildCustomizationEnquiryMessage(data: CustomEnquiryData): strin
   if (data.quantity && data.quantity > 1) {
     details.push(`Quantity: ${data.quantity}`);
   }
-  if (data.extras && data.extras.length > 0) {
-    details.push(`Extras: ${data.extras.filter(Boolean).join(", ")}`);
-  }
-  if (data.occasion && data.occasion.trim()) {
-    details.push(`Occasion: ${data.occasion.trim()}`);
-  }
-  if (data.preferredDate && data.preferredDate.trim()) {
-    details.push(`Preferred date: ${data.preferredDate.trim()}`);
-  }
 
+  const header = "Hi Happiee-Cakez 👋";
+  const intro = "I'm interested in:";
   const detailsBlock = details.join("\n");
+  const footer = "Please share availability and ordering details.";
 
-  const notesBlock =
-    data.specialInstructions && data.specialInstructions.trim()
-      ? `Special instructions:\n${data.specialInstructions.trim()}`
-      : null;
+  return cleanBlocks([header, intro, detailsBlock, footer]);
+}
 
-  const footer = "Please share the price and availability.";
+export function buildCustomizationEnquiryMessage(data: CustomEnquiryData): string {
+  const header = "Hi Happiee-Cakez 👋";
+  const intro = "I would like to enquire about a customized brownie.";
+
+  const shape =
+    data.shape ||
+    (data.style.toLowerCase().includes("letter")
+      ? `Letter '${data.text || "H"}'`
+      : data.style.toLowerCase().includes("number")
+      ? `Number '${data.text || "5"}'`
+      : data.style.toLowerCase().includes("box")
+      ? "Gift Box (Assorted)"
+      : data.style.toLowerCase().includes("slab")
+      ? "Celebration Slab"
+      : data.style.toLowerCase().includes("individual")
+      ? "Individual Brownies"
+      : "Square Brownie");
+
+  const flavour = data.customFlavour
+    ? `${data.flavour || "Bespoke"} (${data.customFlavour})`
+    : data.flavour || "Classic Fudge";
+
+  const size =
+    data.size ||
+    (data.quantity && data.quantity > 1
+      ? `${data.quantity} Packs (${data.weight || "Standard"})`
+      : data.weight || "500g");
+
+  const toppings =
+    data.toppings && data.toppings.length > 0
+      ? data.toppings.filter(Boolean).join(", ")
+      : "None (Pure Couverture)";
+
+  const decorations =
+    data.decorations && data.decorations.length > 0
+      ? data.decorations.filter(Boolean).join(", ")
+      : data.extras && data.extras.length > 0
+      ? data.extras.filter(Boolean).join(", ")
+      : "Standard bakery finish";
+
+  const text = data.text && data.text.trim() ? `"${data.text.trim()}"` : "None";
+
+  const theme = data.theme || data.occasion || "Celebration";
+
+  const eggless = data.eggless !== undefined ? (data.eggless ? "Yes" : "No") : "No";
+
+  const detailsBlock = [
+    `Style: ${data.style.trim()}`,
+    `Shape: ${shape}`,
+    `Flavour: ${flavour}`,
+    `Size: ${size}`,
+    `Toppings: ${toppings}`,
+    `Decoration: ${decorations}`,
+    `Text: ${text}`,
+    `Theme: ${theme}`,
+    `Eggless: ${eggless}`,
+  ].join("\n");
+
+  const additionalNotes: string[] = [];
+  if (data.preferredDate && data.preferredDate.trim()) {
+    additionalNotes.push(`Preferred Date: ${data.preferredDate.trim()}`);
+  }
+  if (data.specialInstructions && data.specialInstructions.trim()) {
+    additionalNotes.push(`Special Instructions: ${data.specialInstructions.trim()}`);
+  }
+
+  const notesBlock = additionalNotes.length > 0 ? additionalNotes.join("\n") : null;
+  const footer = "Please confirm availability and price.";
 
   return cleanBlocks([header, intro, detailsBlock, notesBlock, footer]);
 }

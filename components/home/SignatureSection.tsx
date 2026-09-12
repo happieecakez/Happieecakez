@@ -97,6 +97,15 @@ export const SignatureSection: React.FC<SignatureSectionProps> = ({ data }) => {
                     </div>
                   )}
 
+                  <div className="flex items-center gap-3 pt-1">
+                    <span className="font-serif text-2xl font-semibold text-cocoa-950">
+                      {chessBrownie.price ? `₹${chessBrownie.price}` : (chessBrownie.priceLabel || "Price on enquiry")}
+                    </span>
+                    <span className="text-xs text-cocoa-700/80 uppercase tracking-wider">
+                      • {chessBrownie.weights?.join(" / ")}
+                    </span>
+                  </div>
+
                   {/* Actions: View Brownie + WhatsApp */}
                   <div className="pt-4 border-t border-cocoa-900/10 flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
                     <Link
@@ -108,7 +117,13 @@ export const SignatureSection: React.FC<SignatureSectionProps> = ({ data }) => {
                     </Link>
 
                     <WhatsAppButton
-                      productName={chessBrownie.name}
+                      productOrder={{
+                        productName: chessBrownie.name,
+                        weight: chessBrownie.weights?.[0],
+                        priceShown: chessBrownie.price ? `₹${chessBrownie.price}` : (chessBrownie.priceLabel || "Price on enquiry"),
+                        eggless: chessBrownie.egglessAvailable,
+                        quantity: 1,
+                      }}
                       size="md"
                       variant="primary"
                     >
@@ -156,6 +171,15 @@ export const SignatureSection: React.FC<SignatureSectionProps> = ({ data }) => {
                     ))}
                   </div>
 
+                  <div className="flex items-center gap-3 pt-1">
+                    <span className="font-serif text-xl font-semibold text-cocoa-950">
+                      {brownieBites.price ? `₹${brownieBites.price}` : (brownieBites.priceLabel || "Price on enquiry")}
+                    </span>
+                    <span className="text-xs text-cocoa-700/80 uppercase tracking-wider">
+                      • {brownieBites.weights?.join(" / ")}
+                    </span>
+                  </div>
+
                   <div className="pt-3 flex flex-wrap items-center gap-3">
                     <Link
                       href={`/brownies/${brownieBites.slug}`}
@@ -166,7 +190,13 @@ export const SignatureSection: React.FC<SignatureSectionProps> = ({ data }) => {
                     </Link>
 
                     <WhatsAppButton
-                      productName={brownieBites.name}
+                      productOrder={{
+                        productName: brownieBites.name,
+                        weight: brownieBites.weights?.[0],
+                        priceShown: brownieBites.price ? `₹${brownieBites.price}` : (brownieBites.priceLabel || "Price on enquiry"),
+                        eggless: brownieBites.egglessAvailable,
+                        quantity: 1,
+                      }}
                       size="sm"
                       variant="primary"
                     >

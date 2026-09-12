@@ -29,6 +29,7 @@ export const BUSINESS_PHONE_DISPLAY = BUSINESS_CONFIG.phoneDisplay;
 export interface ProductOrderEnquiry {
   productName: string;
   weight?: string;
+  priceShown?: string;
   eggless?: boolean;
   quantity?: number;
   offerName?: string;
@@ -76,6 +77,7 @@ export function generateWhatsAppLink(params?: WhatsAppLinkParams): string {
     message = buildProductEnquiryMessage({
       productName: o.productName,
       weight: o.weight,
+      priceShown: o.priceShown,
       eggless: o.eggless,
       quantity: o.quantity,
       offerName: o.offerName,

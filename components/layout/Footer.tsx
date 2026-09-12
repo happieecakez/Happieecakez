@@ -65,27 +65,27 @@ export const Footer: React.FC<FooterProps> = ({ settings }) => {
             </h3>
             <ul className="space-y-2 text-sm text-cream-200/70">
               <li>
-                <Link href="/" className="hover:text-cream-50 transition-colors">
+                <Link href="/" prefetch={true} className="hover:text-cream-50 transition-colors">
                   Home
                 </Link>
               </li>
               <li>
-                <Link href="/brownies" className="hover:text-cream-50 transition-colors">
+                <Link href="/brownies" prefetch={true} className="hover:text-cream-50 transition-colors">
                   Brownies & Flavours
                 </Link>
               </li>
               <li>
-                <Link href="/customize" className="hover:text-cream-50 transition-colors">
+                <Link href="/customize" prefetch={true} className="hover:text-cream-50 transition-colors">
                   Custom & Pre-orders
                 </Link>
               </li>
               <li>
-                <Link href="/about" className="hover:text-cream-50 transition-colors">
+                <Link href="/about" prefetch={true} className="hover:text-cream-50 transition-colors">
                   Our Story & Craft
                 </Link>
               </li>
               <li>
-                <Link href="/contact" className="hover:text-cream-50 transition-colors">
+                <Link href="/contact" prefetch={true} className="hover:text-cream-50 transition-colors">
                   Contact & Timings
                 </Link>
               </li>

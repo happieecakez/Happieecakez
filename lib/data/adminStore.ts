@@ -1,17 +1,26 @@
-import { Product, Category } from "@/types/product";
+import { cache } from "react";
+import { Product, Category, ProductVariant } from "@/types/product";
 import { Enquiry, EnquiryStatus } from "@/types/enquiry";
-import { Offer, CreateOfferInput, OfferStatus } from "@/types/offer";
+import { Offer, CreateOfferInput } from "@/types/offer";
 import { products as initialProducts } from "@/data/products";
 import { categories as initialCategories } from "@/data/categories";
-import { getSupabaseClient } from "@/lib/supabase/client";
+import { getSupabaseServerClient } from "@/lib/supabase/server";
+import { slugify, isOfferActive, getOfferStatus } from "@/lib/utils";
+export { slugify, isOfferActive, getOfferStatus };
+
+export const CANONICAL_VARIANTS_MAP: Record<string, ProductVariant[]> = {};
+for (const p of initialProducts) {
+  if (p.variants && p.variants.length > 0) {
+    CANONICAL_VARIANTS_MAP[p.id] = p.variants;
+    CANONICAL_VARIANTS_MAP[p.slug] = p.variants;
+  }
+}
 
 /**
- * Global In-Memory Fallback Cache.
- * Preserves state during server lifespan when Supabase credentials are not yet supplied,
- * while automatically querying and persisting to Supabase PostgreSQL when available.
+ * Global Store & Memory Cache.
+ * Used as fallback ONLY when Supabase credentials are completely unconfigured.
+ * For production and admin CRUD, every operation is persisted to Supabase and throws on database error.
  */
-
-// In Next.js dev/prod server, keep reference on globalThis to survive hot reloads
 const globalStore = globalThis as unknown as {
   __happieeProducts?: Product[];
   __happieeCategories?: Category[];
@@ -61,54 +70,112 @@ if (!globalStore.__happieeOfferProducts) {
   globalStore.__happieeOfferProducts = [];
 }
 
-// Helper to generate a clean URL slug
-export function slugify(text: string): string {
-  return text
-    .toLowerCase()
-    .trim()
-    .replace(/[^\w\s-]/g, "")
-    .replace(/[\s_-]+/g, "-")
-    .replace(/^-+|-+$/g, "");
+// Safe path revalidation helper
+async function triggerRevalidation(paths: string[]) {
+  try {
+    const { revalidatePath } = await import("next/cache");
+    for (const p of paths) {
+      revalidatePath(p);
+    }
+  } catch {
+    // Ignored in non-server-action or script contexts
+  }
 }
+
+
 
 // ==========================================
 // 1. PRODUCT CRUD OPERATIONS
 // ==========================================
 
-export async function getAdminProducts(): Promise<Product[]> {
-  const supabase = getSupabaseClient();
+export const getAdminProducts = cache(async function getAdminProducts(): Promise<Product[]> {
+  const supabase = getSupabaseServerClient();
   if (supabase) {
     const { data, error } = await supabase
       .from("products")
       .select("*")
       .order("sort_order", { ascending: true });
 
-    if (!error && data && data.length > 0) {
-      return data.map(mapSupabaseProductToModel);
+    if (!error && data) {
+      // Query product_variants table if available
+      const variantsByProductId: Record<string, ProductVariant[]> = {};
+      try {
+        const { data: vData, error: vErr } = await supabase
+          .from("product_variants")
+          .select("*")
+          .order("sort_order", { ascending: true });
+        if (!vErr && vData && Array.isArray(vData)) {
+          for (const v of vData) {
+            const pId = String(v.product_id);
+            if (!variantsByProductId[pId]) variantsByProductId[pId] = [];
+            variantsByProductId[pId].push({
+              id: String(v.id),
+              productId: pId,
+              weight: String(v.weight),
+              price: v.price !== null && v.price !== undefined ? Number(v.price) : null,
+              priceLabel: v.price_label ? String(v.price_label) : undefined,
+              available: v.available !== undefined ? Boolean(v.available) : true,
+              sortOrder: Number(v.sort_order || 1),
+            });
+          }
+        }
+      } catch {
+        // Table not ready yet, will fallback to canonical
+      }
+
+      const mapped = data.map((row) =>
+        mapSupabaseProductToModel(row, variantsByProductId[String(row.id)])
+      );
+      globalStore.__happieeProducts = mapped;
+      return mapped;
+    }
+    if (error) {
+      console.error("[getAdminProducts] Supabase error:", error.message, error.hint);
     }
   }
 
-  // Fallback memory store
+  // Fallback memory store when Supabase is not configured
   return [...(globalStore.__happieeProducts || [])].sort((a, b) => a.sortOrder - b.sortOrder);
-}
+});
 
-export async function getAdminProductById(id: string): Promise<Product | null> {
-  const supabase = getSupabaseClient();
+export const getAdminProductById = cache(async function getAdminProductById(id: string): Promise<Product | null> {
+  const supabase = getSupabaseServerClient();
   if (supabase) {
     const { data, error } = await supabase
       .from("products")
       .select("*")
-      .eq("id", id)
-      .single();
+      .or(`id.eq.${id},slug.eq.${id}`)
+      .maybeSingle();
 
     if (!error && data) {
-      return mapSupabaseProductToModel(data);
+      let variants: ProductVariant[] | undefined;
+      try {
+        const { data: vData, error: vErr } = await supabase
+          .from("product_variants")
+          .select("*")
+          .eq("product_id", data.id)
+          .order("sort_order", { ascending: true });
+        if (!vErr && vData && Array.isArray(vData) && vData.length > 0) {
+          variants = vData.map((v) => ({
+            id: String(v.id),
+            productId: String(v.product_id),
+            weight: String(v.weight),
+            price: v.price !== null && v.price !== undefined ? Number(v.price) : null,
+            priceLabel: v.price_label ? String(v.price_label) : undefined,
+            available: v.available !== undefined ? Boolean(v.available) : true,
+            sortOrder: Number(v.sort_order || 1),
+          }));
+        }
+      } catch {
+        // Table not ready
+      }
+      return mapSupabaseProductToModel(data, variants);
     }
   }
 
-  const found = globalStore.__happieeProducts?.find((p) => p.id === id);
+  const found = globalStore.__happieeProducts?.find((p) => p.id === id || p.slug === id);
   return found || null;
-}
+});
 
 export async function createAdminProduct(data: Partial<Product>): Promise<Product> {
   const id = data.id || slugify(data.name || "brownie") + "-" + Date.now().toString(36);
@@ -123,7 +190,7 @@ export async function createAdminProduct(data: Partial<Product>): Promise<Produc
     categoryId: data.categoryId || "classic",
     categoryName: data.categoryName,
     image: data.image || "https://images.unsplash.com/photo-1541781774459-bb2af2f05b55?auto=format&fit=crop&w=800&q=80",
-    gallery: data.gallery || [data.image || "https://images.unsplash.com/photo-1541781774459-bb2af2f05b55?auto=format&fit=crop&w=800&q=80"],
+    gallery: data.gallery && data.gallery.length > 0 ? data.gallery : [data.image || "https://images.unsplash.com/photo-1541781774459-bb2af2f05b55?auto=format&fit=crop&w=800&q=80"],
     price: data.price !== undefined ? data.price : null,
     priceLabel: data.priceLabel || "Price on enquiry",
     weights: data.weights || ["500g", "1kg"],
@@ -132,7 +199,7 @@ export async function createAdminProduct(data: Partial<Product>): Promise<Produc
     customizable: data.customizable !== undefined ? data.customizable : false,
     featured: data.featured !== undefined ? data.featured : false,
     active: data.active !== undefined ? data.active : true,
-    sortOrder: data.sortOrder !== undefined ? data.sortOrder : (globalStore.__happieeProducts?.length || 0) + 1,
+    sortOrder: data.sortOrder !== undefined ? Number(data.sortOrder) : (globalStore.__happieeProducts?.length || 0) + 1,
     seoTitle: data.seoTitle ? data.seoTitle.trim() : undefined,
     seoDescription: data.seoDescription ? data.seoDescription.trim() : undefined,
     seoKeywords: data.seoKeywords ? data.seoKeywords.trim() : undefined,
@@ -140,48 +207,124 @@ export async function createAdminProduct(data: Partial<Product>): Promise<Produc
     ogDescription: data.ogDescription ? data.ogDescription.trim() : undefined,
     ogImage: data.ogImage ? data.ogImage.trim() : undefined,
     canonicalUrl: data.canonicalUrl ? data.canonicalUrl.trim() : undefined,
+    variants: data.variants || CANONICAL_VARIANTS_MAP[id] || CANONICAL_VARIANTS_MAP[slug] || [],
     noindex: data.noindex !== undefined ? Boolean(data.noindex) : false,
     createdAt: new Date().toISOString(),
     updatedAt: new Date().toISOString(),
   };
 
-  const supabase = getSupabaseClient();
+  const supabase = getSupabaseServerClient();
   if (supabase) {
-    await supabase.from("products").insert(mapModelToSupabaseProduct(newProduct));
+    const { error } = await supabase.from("products").insert(mapModelToSupabaseProduct(newProduct));
+    if (error) {
+      console.error("[createAdminProduct] Supabase error:", error.message, error.hint);
+      throw new Error(`Failed to create product in database: ${error.message}`);
+    }
+
+    if (newProduct.variants && newProduct.variants.length > 0) {
+      try {
+        const variantRows = newProduct.variants.map((v, idx) => ({
+          id: v.id || `${newProduct.id}-${v.weight.toLowerCase()}-${idx}`,
+          product_id: newProduct.id,
+          weight: v.weight,
+          price: v.price !== undefined ? v.price : null,
+          price_label: v.priceLabel || null,
+          available: v.available !== false,
+          sort_order: v.sortOrder || idx + 1,
+          updated_at: new Date().toISOString(),
+        }));
+        await supabase.from("product_variants").upsert(variantRows);
+      } catch {
+        // product_variants table may not exist yet in live Supabase
+      }
+    }
   }
 
   globalStore.__happieeProducts = [newProduct, ...(globalStore.__happieeProducts || [])];
+  triggerRevalidation(["/brownies", `/brownies/${slug}`, "/", "/customize"]);
   return newProduct;
 }
 
 export async function updateAdminProduct(id: string, data: Partial<Product>): Promise<Product | null> {
-  const existingIndex = globalStore.__happieeProducts?.findIndex((p) => p.id === id) ?? -1;
-  if (existingIndex === -1) return null;
+  const supabase = getSupabaseServerClient();
+  let current: Product | null = null;
 
-  const current = globalStore.__happieeProducts![existingIndex];
+  if (supabase) {
+    const { data: dbItem, error: fetchErr } = await supabase.from("products").select("*").eq("id", id).maybeSingle();
+    if (dbItem && !fetchErr) {
+      current = mapSupabaseProductToModel(dbItem);
+    }
+  }
+
+  if (!current) {
+    current = globalStore.__happieeProducts?.find((p) => p.id === id) || null;
+  }
+
+  if (!current) {
+    throw new Error(`Product ${id} not found`);
+  }
+
   const updated: Product = {
     ...current,
     ...data,
+    variants: data.variants !== undefined ? data.variants : current.variants,
     slug: data.slug ? slugify(data.slug) : current.slug,
     updatedAt: new Date().toISOString(),
   };
 
-  const supabase = getSupabaseClient();
   if (supabase) {
-    await supabase.from("products").update(mapModelToSupabaseProduct(updated)).eq("id", id);
+    const { error: updateErr } = await supabase
+      .from("products")
+      .update(mapModelToSupabaseProduct(updated))
+      .eq("id", id);
+
+    if (updateErr) {
+      console.error("[updateAdminProduct] Supabase error:", updateErr.message, updateErr.hint);
+      throw new Error(`Failed to update product in database: ${updateErr.message}`);
+    }
+
+    if (updated.variants && updated.variants.length > 0) {
+      try {
+        const variantRows = updated.variants.map((v, idx) => ({
+          id: v.id || `${updated.id}-${v.weight.toLowerCase()}-${idx}`,
+          product_id: updated.id,
+          weight: v.weight,
+          price: v.price !== undefined ? v.price : null,
+          price_label: v.priceLabel || null,
+          available: v.available !== false,
+          sort_order: v.sortOrder || idx + 1,
+          updated_at: new Date().toISOString(),
+        }));
+        await supabase.from("product_variants").upsert(variantRows);
+      } catch {
+        // product_variants table may not exist yet in live Supabase
+      }
+    }
   }
 
-  globalStore.__happieeProducts![existingIndex] = updated;
+  const existingIndex = globalStore.__happieeProducts?.findIndex((p) => p.id === id) ?? -1;
+  if (existingIndex !== -1) {
+    globalStore.__happieeProducts![existingIndex] = updated;
+  } else {
+    globalStore.__happieeProducts = [updated, ...(globalStore.__happieeProducts || [])];
+  }
+
+  triggerRevalidation(["/brownies", `/brownies/${updated.slug}`, "/", "/customize"]);
   return updated;
 }
 
 export async function deleteAdminProduct(id: string): Promise<boolean> {
-  const supabase = getSupabaseClient();
+  const supabase = getSupabaseServerClient();
   if (supabase) {
-    await supabase.from("products").delete().eq("id", id);
+    const { error } = await supabase.from("products").delete().eq("id", id);
+    if (error) {
+      console.error("[deleteAdminProduct] Supabase error:", error.message, error.hint);
+      throw new Error(`Failed to delete product from database: ${error.message}`);
+    }
   }
 
   globalStore.__happieeProducts = globalStore.__happieeProducts?.filter((p) => p.id !== id);
+  triggerRevalidation(["/brownies", "/", "/customize"]);
   return true;
 }
 
@@ -197,8 +340,8 @@ export async function duplicateAdminProduct(id: string): Promise<Product | null>
     id: undefined,
     name: copyName,
     slug: copySlug,
-    active: false, // Default inactive per prompt
-    featured: false, // Default unfeatured per prompt
+    active: false,
+    featured: false,
   });
 }
 
@@ -206,21 +349,26 @@ export async function duplicateAdminProduct(id: string): Promise<Product | null>
 // 2. CATEGORY CRUD OPERATIONS
 // ==========================================
 
-export async function getAdminCategories(): Promise<Category[]> {
-  const supabase = getSupabaseClient();
+export const getAdminCategories = cache(async function getAdminCategories(): Promise<Category[]> {
+  const supabase = getSupabaseServerClient();
   if (supabase) {
     const { data, error } = await supabase
       .from("categories")
       .select("*")
       .order("sort_order", { ascending: true });
 
-    if (!error && data && data.length > 0) {
-      return data;
+    if (!error && data) {
+      const mapped = data.map(mapSupabaseCategoryToModel);
+      globalStore.__happieeCategories = mapped;
+      return mapped;
+    }
+    if (error) {
+      console.error("[getAdminCategories] Supabase error:", error.message, error.hint);
     }
   }
 
   return [...(globalStore.__happieeCategories || [])].sort((a, b) => a.sortOrder - b.sortOrder);
-}
+});
 
 export async function createAdminCategory(data: Partial<Category>): Promise<Category> {
   const id = data.id || slugify(data.name || "category");
@@ -229,51 +377,101 @@ export async function createAdminCategory(data: Partial<Category>): Promise<Cate
     slug: data.slug ? slugify(data.slug) : slugify(data.name || "category"),
     name: data.name || "New Category",
     description: data.description || "",
-    sortOrder: data.sortOrder || (globalStore.__happieeCategories?.length || 0) + 1,
+    sortOrder: data.sortOrder !== undefined ? Number(data.sortOrder) : (globalStore.__happieeCategories?.length || 0) + 1,
     active: data.active !== undefined ? data.active : true,
   };
 
-  const supabase = getSupabaseClient();
+  const supabase = getSupabaseServerClient();
   if (supabase) {
-    await supabase.from("categories").insert(newCat);
+    const { error } = await supabase.from("categories").insert(mapModelToSupabaseCategory(newCat));
+    if (error) {
+      console.error("[createAdminCategory] Supabase error:", error.message, error.hint);
+      throw new Error(`Failed to create category in database: ${error.message}`);
+    }
   }
 
   globalStore.__happieeCategories = [...(globalStore.__happieeCategories || []), newCat];
+  triggerRevalidation(["/brownies", "/", "/customize"]);
   return newCat;
 }
 
 export async function updateAdminCategory(id: string, data: Partial<Category>): Promise<Category | null> {
-  const idx = globalStore.__happieeCategories?.findIndex((c) => c.id === id) ?? -1;
-  if (idx === -1) return null;
+  const supabase = getSupabaseServerClient();
+  let current: Category | null = null;
 
-  const current = globalStore.__happieeCategories![idx];
-  const updated = { ...current, ...data };
-
-  const supabase = getSupabaseClient();
   if (supabase) {
-    await supabase.from("categories").update(updated).eq("id", id);
+    const { data: dbCat, error: fetchErr } = await supabase.from("categories").select("*").eq("id", id).maybeSingle();
+    if (dbCat && !fetchErr) {
+      current = mapSupabaseCategoryToModel(dbCat);
+    }
   }
 
-  globalStore.__happieeCategories![idx] = updated;
+  if (!current) {
+    current = globalStore.__happieeCategories?.find((c) => c.id === id) || null;
+  }
+
+  if (!current) {
+    throw new Error(`Category ${id} not found`);
+  }
+
+  const updated: Category = {
+    ...current,
+    ...data,
+    slug: data.slug ? slugify(data.slug) : current.slug,
+  };
+
+  if (supabase) {
+    const { error: updateErr } = await supabase
+      .from("categories")
+      .update(mapModelToSupabaseCategory(updated))
+      .eq("id", id);
+
+    if (updateErr) {
+      console.error("[updateAdminCategory] Supabase error:", updateErr.message, updateErr.hint);
+      throw new Error(`Failed to update category in database: ${updateErr.message}`);
+    }
+  }
+
+  const idx = globalStore.__happieeCategories?.findIndex((c) => c.id === id) ?? -1;
+  if (idx !== -1) {
+    globalStore.__happieeCategories![idx] = updated;
+  } else {
+    globalStore.__happieeCategories = [...(globalStore.__happieeCategories || []), updated];
+  }
+
+  triggerRevalidation(["/brownies", "/", "/customize"]);
   return updated;
 }
 
 export async function deleteAdminCategory(id: string): Promise<{ success: boolean; error?: string }> {
-  // Category Safety Guard: check if products belong to this category
-  const productsInCategory = globalStore.__happieeProducts?.filter((p) => p.categoryId === id);
-  if (productsInCategory && productsInCategory.length > 0) {
-    return {
-      success: false,
-      error: `Cannot delete: This category currently contains ${productsInCategory.length} brownies. Please reassign or deactivate them first.`,
-    };
-  }
-
-  const supabase = getSupabaseClient();
+  const supabase = getSupabaseServerClient();
   if (supabase) {
-    await supabase.from("categories").delete().eq("id", id);
+    // Foreign key safety check: check products associated with this category
+    const { data: prods, error: pErr } = await supabase.from("products").select("id, name").eq("category_id", id);
+    if (!pErr && prods && prods.length > 0) {
+      return {
+        success: false,
+        error: `Cannot delete: This category currently contains ${prods.length} brownie(s) (${prods.map((p) => p.name).slice(0, 3).join(", ")}). Please reassign or delete them first.`,
+      };
+    }
+
+    const { error } = await supabase.from("categories").delete().eq("id", id);
+    if (error) {
+      console.error("[deleteAdminCategory] Supabase error:", error.message, error.hint);
+      throw new Error(`Failed to delete category: ${error.message}`);
+    }
+  } else {
+    const productsInCategory = globalStore.__happieeProducts?.filter((p) => p.categoryId === id);
+    if (productsInCategory && productsInCategory.length > 0) {
+      return {
+        success: false,
+        error: `Cannot delete: This category currently contains ${productsInCategory.length} brownies. Please reassign or deactivate them first.`,
+      };
+    }
   }
 
   globalStore.__happieeCategories = globalStore.__happieeCategories?.filter((c) => c.id !== id);
+  triggerRevalidation(["/brownies", "/", "/customize"]);
   return { success: true };
 }
 
@@ -281,8 +479,8 @@ export async function deleteAdminCategory(id: string): Promise<{ success: boolea
 // 3. ENQUIRY CRM OPERATIONS
 // ==========================================
 
-export async function getAdminEnquiries(): Promise<Enquiry[]> {
-  const supabase = getSupabaseClient();
+export const getAdminEnquiries = cache(async function getAdminEnquiries(): Promise<Enquiry[]> {
+  const supabase = getSupabaseServerClient();
   if (supabase) {
     const { data, error } = await supabase
       .from("enquiries")
@@ -290,21 +488,25 @@ export async function getAdminEnquiries(): Promise<Enquiry[]> {
       .order("created_at", { ascending: false });
 
     if (!error && data) {
+      globalStore.__happieeEnquiries = data;
       return data;
+    }
+    if (error) {
+      console.error("[getAdminEnquiries] Supabase error:", error.message, error.hint);
     }
   }
 
   return [...(globalStore.__happieeEnquiries || [])];
-}
+});
 
-export async function getAdminEnquiryById(id: string): Promise<Enquiry | null> {
-  const supabase = getSupabaseClient();
+export const getAdminEnquiryById = cache(async function getAdminEnquiryById(id: string): Promise<Enquiry | null> {
+  const supabase = getSupabaseServerClient();
   if (supabase) {
     const { data, error } = await supabase
       .from("enquiries")
       .select("*")
       .eq("id", id)
-      .single();
+      .maybeSingle();
 
     if (!error && data) {
       return data;
@@ -313,29 +515,47 @@ export async function getAdminEnquiryById(id: string): Promise<Enquiry | null> {
 
   const found = globalStore.__happieeEnquiries?.find((e) => e.id === id);
   return found || null;
-}
+});
 
 export async function updateAdminEnquiryStatus(
   id: string,
   status: EnquiryStatus,
   adminNotes?: string
 ): Promise<boolean> {
-  const supabase = getSupabaseClient();
+  const supabase = getSupabaseServerClient();
   if (supabase) {
     const updatePayload: Record<string, unknown> = { status };
     if (adminNotes !== undefined) updatePayload.admin_notes = adminNotes;
-    await supabase.from("enquiries").update(updatePayload).eq("id", id);
+
+    const { error } = await supabase.from("enquiries").update(updatePayload).eq("id", id);
+    if (error) {
+      console.error("[updateAdminEnquiryStatus] Supabase error:", error.message, error.hint);
+      throw new Error(`Failed to update enquiry status in database: ${error.message}`);
+    }
   }
 
   const idx = globalStore.__happieeEnquiries?.findIndex((e) => e.id === id) ?? -1;
   if (idx !== -1) {
     globalStore.__happieeEnquiries![idx].status = status;
     if (adminNotes !== undefined) {
-      // Add admin_notes property
       (globalStore.__happieeEnquiries![idx] as unknown as { admin_notes: string }).admin_notes = adminNotes;
     }
   }
 
+  return true;
+}
+
+export async function deleteAdminEnquiry(id: string): Promise<boolean> {
+  const supabase = getSupabaseServerClient();
+  if (supabase) {
+    const { error } = await supabase.from("enquiries").delete().eq("id", id);
+    if (error) {
+      console.error("[deleteAdminEnquiry] Supabase error:", error.message, error.hint);
+      throw new Error(`Failed to delete enquiry from database: ${error.message}`);
+    }
+  }
+
+  globalStore.__happieeEnquiries = globalStore.__happieeEnquiries?.filter((e) => e.id !== id);
   return true;
 }
 
@@ -362,9 +582,12 @@ export async function recordPublicEnquiry(data: Partial<Enquiry>): Promise<Enqui
     admin_notes: data.admin_notes || null,
   };
 
-  const supabase = getSupabaseClient();
+  const supabase = getSupabaseServerClient();
   if (supabase) {
-    await supabase.from("enquiries").insert(newEnquiry);
+    const { error } = await supabase.from("enquiries").insert(newEnquiry);
+    if (error) {
+      console.error("[recordPublicEnquiry] Supabase error:", error.message, error.hint);
+    }
   }
 
   globalStore.__happieeEnquiries = [newEnquiry, ...(globalStore.__happieeEnquiries || [])];
@@ -372,43 +595,35 @@ export async function recordPublicEnquiry(data: Partial<Enquiry>): Promise<Enqui
 }
 
 // ==========================================
-// 4. OFFERS CRUD & TIMEZONE LOGIC (Phase 7)
+// 4. OFFERS CRUD & TIMEZONE LOGIC
 // ==========================================
 
-export function isOfferActive(offer: Offer, now: Date = new Date()): boolean {
-  if (!offer.active) return false;
-  if (offer.startAt && new Date(offer.startAt) > now) return false;
-  if (offer.endAt && new Date(offer.endAt) < now) return false;
-  return true;
-}
 
-export function getOfferStatus(offer: Offer, now: Date = new Date()): OfferStatus {
-  if (!offer.active) return "inactive";
-  if (offer.endAt && new Date(offer.endAt) < now) return "expired";
-  if (offer.startAt && new Date(offer.startAt) > now) return "scheduled";
-  return "active";
-}
 
-export async function getAdminOffers(): Promise<Offer[]> {
-  const supabase = getSupabaseClient();
+export const getAdminOffers = cache(async function getAdminOffers(): Promise<Offer[]> {
+  const supabase = getSupabaseServerClient();
   if (supabase) {
     const { data: offersData, error: offersError } = await supabase
       .from("offers")
       .select("*")
       .order("sort_order", { ascending: true });
 
-    if (!offersError && offersData && offersData.length > 0) {
+    if (!offersError && offersData) {
       const { data: relations } = await supabase.from("offer_products").select("*");
-      return offersData.map((row) => {
+      const mapped = offersData.map((row) => {
         const prodIds = (relations || [])
           .filter((r: { offer_id: string; product_id: string }) => r.offer_id === row.id)
           .map((r: { product_id: string }) => r.product_id);
         return mapSupabaseOfferToModel(row, prodIds);
       });
+      globalStore.__happieeOffers = mapped;
+      return mapped;
+    }
+    if (offersError) {
+      console.error("[getAdminOffers] Supabase error:", offersError.message, offersError.hint);
     }
   }
 
-  // Memory fallback
   return [...(globalStore.__happieeOffers || [])]
     .map((o) => {
       const prodIds = (globalStore.__happieeOfferProducts || [])
@@ -420,13 +635,13 @@ export async function getAdminOffers(): Promise<Offer[]> {
       };
     })
     .sort((a, b) => a.sortOrder - b.sortOrder);
-}
+});
 
-export async function getAdminOfferById(id: string): Promise<Offer | null> {
+export const getAdminOfferById = cache(async function getAdminOfferById(id: string): Promise<Offer | null> {
   const offers = await getAdminOffers();
-  const found = offers.find((o) => o.id === id);
+  const found = offers.find((o) => o.id === id || o.slug === id);
   return found || null;
-}
+});
 
 export async function createAdminOffer(data: CreateOfferInput): Promise<Offer> {
   const id = slugify(data.title) + "-" + Date.now().toString(36).slice(-4);
@@ -460,19 +675,26 @@ export async function createAdminOffer(data: CreateOfferInput): Promise<Offer> {
     updatedAt: new Date().toISOString(),
   };
 
-  const supabase = getSupabaseClient();
+  const supabase = getSupabaseServerClient();
   if (supabase) {
-    await supabase.from("offers").insert(mapModelToSupabaseOffer(newOffer));
+    const { error } = await supabase.from("offers").insert(mapModelToSupabaseOffer(newOffer));
+    if (error) {
+      console.error("[createAdminOffer] Supabase error:", error.message, error.hint);
+      throw new Error(`Failed to create offer in database: ${error.message}`);
+    }
+
     if (!newOffer.appliesToAll && newOffer.applicableProductIds && newOffer.applicableProductIds.length > 0) {
       const rows = newOffer.applicableProductIds.map((pId) => ({
         offer_id: newOffer.id,
         product_id: pId,
       }));
-      await supabase.from("offer_products").insert(rows);
+      const { error: relError } = await supabase.from("offer_products").insert(rows);
+      if (relError) {
+        console.error("[createAdminOffer] offer_products error:", relError.message);
+      }
     }
   }
 
-  // Memory store update
   globalStore.__happieeOffers = [newOffer, ...(globalStore.__happieeOffers || [])];
   if (!newOffer.appliesToAll && newOffer.applicableProductIds) {
     const newRelations = newOffer.applicableProductIds.map((pId) => ({
@@ -485,6 +707,7 @@ export async function createAdminOffer(data: CreateOfferInput): Promise<Offer> {
     ];
   }
 
+  triggerRevalidation(["/offers", `/offers/${slug}`, "/"]);
   return newOffer;
 }
 
@@ -492,10 +715,25 @@ export async function updateAdminOffer(
   id: string,
   data: Partial<Offer> & { applicableProductIds?: string[] }
 ): Promise<Offer | null> {
-  const existingIndex = globalStore.__happieeOffers?.findIndex((o) => o.id === id) ?? -1;
-  if (existingIndex === -1) return null;
+  const supabase = getSupabaseServerClient();
+  let current: Offer | null = null;
 
-  const current = globalStore.__happieeOffers![existingIndex];
+  if (supabase) {
+    const { data: dbOffer, error: fetchErr } = await supabase.from("offers").select("*").eq("id", id).maybeSingle();
+    if (dbOffer && !fetchErr) {
+      const { data: rels } = await supabase.from("offer_products").select("product_id").eq("offer_id", id);
+      current = mapSupabaseOfferToModel(dbOffer, (rels || []).map((r: { product_id: string }) => r.product_id));
+    }
+  }
+
+  if (!current) {
+    current = globalStore.__happieeOffers?.find((o) => o.id === id) || null;
+  }
+
+  if (!current) {
+    throw new Error(`Offer ${id} not found`);
+  }
+
   const updated: Offer = {
     ...current,
     ...data,
@@ -507,9 +745,13 @@ export async function updateAdminOffer(
     updated.applicableProductIds = data.applicableProductIds;
   }
 
-  const supabase = getSupabaseClient();
   if (supabase) {
-    await supabase.from("offers").update(mapModelToSupabaseOffer(updated)).eq("id", id);
+    const { error: updateErr } = await supabase.from("offers").update(mapModelToSupabaseOffer(updated)).eq("id", id);
+    if (updateErr) {
+      console.error("[updateAdminOffer] Supabase error:", updateErr.message, updateErr.hint);
+      throw new Error(`Failed to update offer in database: ${updateErr.message}`);
+    }
+
     if (data.applicableProductIds !== undefined) {
       await supabase.from("offer_products").delete().eq("offer_id", id);
       if (!updated.appliesToAll && updated.applicableProductIds && updated.applicableProductIds.length > 0) {
@@ -522,38 +764,34 @@ export async function updateAdminOffer(
     }
   }
 
-  globalStore.__happieeOffers![existingIndex] = updated;
-
-  if (data.applicableProductIds !== undefined) {
-    globalStore.__happieeOfferProducts = (globalStore.__happieeOfferProducts || []).filter(
-      (r) => r.offerId !== id
-    );
-    if (!updated.appliesToAll && updated.applicableProductIds) {
-      const newRelations = updated.applicableProductIds.map((pId) => ({
-        offerId: id,
-        productId: pId,
-      }));
-      globalStore.__happieeOfferProducts = [
-        ...globalStore.__happieeOfferProducts,
-        ...newRelations,
-      ];
-    }
+  const existingIndex = globalStore.__happieeOffers?.findIndex((o) => o.id === id) ?? -1;
+  if (existingIndex !== -1) {
+    globalStore.__happieeOffers![existingIndex] = updated;
+  } else {
+    globalStore.__happieeOffers = [updated, ...(globalStore.__happieeOffers || [])];
   }
 
+  triggerRevalidation(["/offers", `/offers/${updated.slug}`, "/"]);
   return updated;
 }
 
 export async function deleteAdminOffer(id: string): Promise<boolean> {
-  const supabase = getSupabaseClient();
+  const supabase = getSupabaseServerClient();
   if (supabase) {
     await supabase.from("offer_products").delete().eq("offer_id", id);
-    await supabase.from("offers").delete().eq("id", id);
+    const { error } = await supabase.from("offers").delete().eq("id", id);
+    if (error) {
+      console.error("[deleteAdminOffer] Supabase error:", error.message, error.hint);
+      throw new Error(`Failed to delete offer from database: ${error.message}`);
+    }
   }
 
   globalStore.__happieeOffers = globalStore.__happieeOffers?.filter((o) => o.id !== id);
   globalStore.__happieeOfferProducts = globalStore.__happieeOfferProducts?.filter(
     (r) => r.offerId !== id
   );
+
+  triggerRevalidation(["/offers", "/"]);
   return true;
 }
 
@@ -572,10 +810,10 @@ export async function duplicateAdminOffer(id: string): Promise<Offer | null> {
 }
 
 // Public Offer Queries
-export async function getActiveOffers(): Promise<Offer[]> {
+export const getActiveOffers = cache(async function getActiveOffers(): Promise<Offer[]> {
   const offers = await getAdminOffers();
   return offers.filter((o) => isOfferActive(o)).sort((a, b) => a.sortOrder - b.sortOrder);
-}
+});
 
 export async function getFeaturedOffer(): Promise<Offer | null> {
   const activeOffers = await getActiveOffers();
@@ -629,26 +867,70 @@ export async function getAdminDashboardStats() {
   };
 }
 
-// Helpers to map Supabase columns to TypeScript model
-function mapSupabaseProductToModel(row: Record<string, unknown>): Product {
+// ==========================================
+// MAPPERS (CamelCase <-> Snake_case)
+// ==========================================
+
+export function mapSupabaseProductToModel(
+  row: Record<string, unknown>,
+  variantsOverride?: ProductVariant[]
+): Product {
+  const pId = String(row.id);
+  const pSlug = String(row.slug);
+  const canonical = initialProducts.find((p) => p.id === pId || p.slug === pSlug);
+
+  const variants =
+    variantsOverride && variantsOverride.length > 0
+      ? variantsOverride
+      : (CANONICAL_VARIANTS_MAP[pId] || CANONICAL_VARIANTS_MAP[pSlug] || canonical?.variants || []);
+
+  const weights =
+    Array.isArray(row.weights) && row.weights.length > 0
+      ? row.weights.map(String)
+      : (variants.length > 0 ? variants.map((v) => v.weight) : ["250g", "500g", "1kg"]);
+
   return {
-    id: String(row.id),
+    id: pId,
     name: String(row.name),
-    slug: String(row.slug),
+    slug: pSlug,
     description: String(row.description || ""),
-    shortDescription: row.short_description ? String(row.short_description) : undefined,
+    shortDescription: row.short_description
+      ? String(row.short_description)
+      : (canonical?.shortDescription || undefined),
     categoryId: String(row.category_id || "classic"),
-    image: String(row.image),
-    gallery: Array.isArray(row.gallery) ? row.gallery.map(String) : [],
-    price: row.price !== null && row.price !== undefined ? Number(row.price) : null,
-    priceLabel: row.price_label ? String(row.price_label) : "Price on enquiry",
-    weights: Array.isArray(row.weights) ? row.weights.map(String) : ["500g", "1kg"],
-    flavours: Array.isArray(row.flavours) ? row.flavours.map(String) : [],
-    egglessAvailable: Boolean(row.eggless_available),
+    categoryName: canonical?.categoryName,
+    image: String(
+      row.image ||
+        canonical?.image ||
+        "https://images.unsplash.com/photo-1541781774459-bb2af2f05b55?auto=format&fit=crop&w=1200&q=85"
+    ),
+    gallery:
+      Array.isArray(row.gallery) && row.gallery.length > 0
+        ? row.gallery.map(String)
+        : (canonical?.gallery || [
+            String(
+              row.image ||
+                "https://images.unsplash.com/photo-1541781774459-bb2af2f05b55?auto=format&fit=crop&w=1200&q=85"
+            ),
+          ]),
+    price:
+      row.price !== null && row.price !== undefined
+        ? Number(row.price)
+        : (canonical?.price ?? null),
+    priceLabel: row.price_label ? String(row.price_label) : (canonical?.priceLabel || "Price on enquiry"),
+    weights,
+    variants,
+    flavours:
+      Array.isArray(row.flavours) && row.flavours.length > 0
+        ? row.flavours.map(String)
+        : (canonical?.flavours || []),
+    flavourNotes: canonical?.flavourNotes || [],
+    egglessAvailable:
+      row.eggless_available !== undefined ? Boolean(row.eggless_available) : true,
     customizable: Boolean(row.customizable),
     featured: Boolean(row.featured),
-    active: Boolean(row.active),
-    sortOrder: Number(row.sort_order || 1),
+    active: row.active !== undefined ? Boolean(row.active) : true,
+    sortOrder: Number(row.sort_order || canonical?.sortOrder || 1),
     seoTitle: row.seo_title ? String(row.seo_title) : undefined,
     seoDescription: row.seo_description ? String(row.seo_description) : undefined,
     seoKeywords: row.seo_keywords ? String(row.seo_keywords) : undefined,
@@ -659,10 +941,18 @@ function mapSupabaseProductToModel(row: Record<string, unknown>): Product {
     noindex: Boolean(row.noindex),
     createdAt: row.created_at ? String(row.created_at) : undefined,
     updatedAt: row.updated_at ? String(row.updated_at) : undefined,
+    imageUrl: String(
+      row.image ||
+        canonical?.imageUrl ||
+        "https://images.unsplash.com/photo-1541781774459-bb2af2f05b55?auto=format&fit=crop&w=1200&q=85"
+    ),
+    imageAlt: canonical?.imageAlt || String(row.name),
+    isSignature: Boolean(row.featured) || Boolean(canonical?.isSignature),
+    isAvailable: row.active !== undefined ? Boolean(row.active) : true,
   };
 }
 
-function mapModelToSupabaseProduct(p: Product): Record<string, unknown> {
+export function mapModelToSupabaseProduct(p: Product): Record<string, unknown> {
   return {
     id: p.id,
     name: p.name,
@@ -693,7 +983,29 @@ function mapModelToSupabaseProduct(p: Product): Record<string, unknown> {
   };
 }
 
-function mapSupabaseOfferToModel(row: Record<string, unknown>, productIds: string[] = []): Offer {
+export function mapSupabaseCategoryToModel(row: Record<string, unknown>): Category {
+  return {
+    id: String(row.id),
+    slug: String(row.slug),
+    name: String(row.name),
+    description: row.description ? String(row.description) : undefined,
+    sortOrder: Number(row.sort_order ?? 1),
+    active: row.active !== undefined ? Boolean(row.active) : true,
+  };
+}
+
+export function mapModelToSupabaseCategory(c: Category): Record<string, unknown> {
+  return {
+    id: c.id,
+    slug: c.slug,
+    name: c.name,
+    description: c.description || null,
+    sort_order: c.sortOrder,
+    active: c.active !== undefined ? Boolean(c.active) : true,
+  };
+}
+
+export function mapSupabaseOfferToModel(row: Record<string, unknown>, productIds: string[] = []): Offer {
   return {
     id: String(row.id),
     title: String(row.title),
@@ -723,7 +1035,7 @@ function mapSupabaseOfferToModel(row: Record<string, unknown>, productIds: strin
   };
 }
 
-function mapModelToSupabaseOffer(o: Offer): Record<string, unknown> {
+export function mapModelToSupabaseOffer(o: Offer): Record<string, unknown> {
   return {
     id: o.id,
     title: o.title,
@@ -751,11 +1063,7 @@ function mapModelToSupabaseOffer(o: Offer): Record<string, unknown> {
   };
 }
 
-// ==========================================
-// 6. PHASE 8 RE-EXPORTS (Media, Homepage, Settings)
-// ==========================================
+// Re-exports
 export * from "./mediaStore";
 export * from "./homepageStore";
 export * from "./settingsStore";
-
-

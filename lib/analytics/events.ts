@@ -1,5 +1,8 @@
 import { AnalyticsEvent, AnalyticsEventName } from "@/types/analytics";
 import { getSupabaseClient } from "@/lib/supabase/client";
+import { getSupabaseServerClient } from "@/lib/supabase/server";
+
+export { trackClientEvent } from "./client";
 
 // In-memory fallback analytics event store
 const memoryEvents: AnalyticsEvent[] = [];
@@ -110,50 +113,10 @@ export async function recordServerEvent(params: {
 }
 
 /**
- * Client-side helper to record non-blocking analytics events
- */
-export function trackClientEvent(
-  eventName: AnalyticsEventName,
-  payload?: {
-    productId?: string;
-    offerId?: string;
-    source?: string;
-    metadata?: Record<string, unknown>;
-  }
-): void {
-  if (typeof window === "undefined") return;
-
-  try {
-    const body = JSON.stringify({
-      eventName,
-      productId: payload?.productId,
-      offerId: payload?.offerId,
-      page: window.location.pathname,
-      source: payload?.source,
-      metadata: payload?.metadata,
-    });
-
-    if (navigator.sendBeacon) {
-      const blob = new Blob([body], { type: "application/json" });
-      navigator.sendBeacon("/api/analytics", blob);
-    } else {
-      fetch("/api/analytics", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body,
-        keepalive: true,
-      }).catch(() => {});
-    }
-  } catch {
-    // Non-blocking
-  }
-}
-
-/**
  * Admin helper to get events
  */
 export async function getRecentAnalyticsEvents(limit: number = 1000): Promise<AnalyticsEvent[]> {
-  const supabase = getSupabaseClient();
+  const supabase = getSupabaseServerClient();
   if (supabase) {
     try {
       const { data, error } = await supabase

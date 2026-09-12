@@ -34,6 +34,17 @@ export interface CustomizationFlavour {
 
 export type ToppingCategory = "nuts" | "crunch" | "drizzle" | "spread" | "decoration";
 
+export interface ToppingPreviewConfig {
+  x?: number;
+  y?: number;
+  scale?: number;
+  rotation?: number;
+  opacity?: number;
+  zIndex?: number;
+  blendMode?: "normal" | "multiply" | "overlay" | "soft-light" | "screen";
+  scatterPattern?: "all-over" | "dense-center" | "perimeter" | "diagonal";
+}
+
 export interface CustomizationTopping {
   id: string;
   name: string;
@@ -42,6 +53,7 @@ export interface CustomizationTopping {
   category: ToppingCategory;
   image: string;
   previewLayerUrl?: string;
+  previewConfig?: ToppingPreviewConfig;
   compatibleStyles: string[]; // references BrownieStyle IDs
   recommendedFlavourIds?: string[]; // references CustomizationFlavour IDs
   priceAdjustment?: number | null;
@@ -76,6 +88,32 @@ export interface OccasionOption {
   active: boolean;
 }
 
+export interface BoxPieceConfig {
+  pieceIndex: number;
+  name?: string;
+  flavourId?: string;
+  toppingId?: string;
+  drizzleId?: string;
+}
+
+export interface CanonicalCustomization {
+  style: string;
+  shape: string;
+  flavour: string;
+  customFlavourText?: string;
+  size: string;
+  toppings: string[];
+  drizzle: string;
+  decorations: string[];
+  theme: string;
+  text: string;
+  eggless: boolean;
+  extras: string[];
+  preferredDate?: string;
+  specialInstructions?: string;
+  boxConfiguration?: BoxPieceConfig[];
+}
+
 export interface CustomizationState {
   styleId: string;
   flavourId: string;
@@ -98,14 +136,18 @@ export interface CustomizationState {
 
 export interface CustomBrownieEnquiry {
   style: string;
+  shape?: string;
   flavour?: string;
   customFlavour?: string;
   toppings?: string[];
+  decorations?: string[];
   weight?: string;
+  size?: string;
   eggless?: boolean;
   text?: string;
   quantity?: number;
   extras?: string[];
+  theme?: string;
   occasion?: string;
   preferredDate?: string;
   specialInstructions?: string;

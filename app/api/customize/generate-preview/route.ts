@@ -27,9 +27,13 @@ export async function POST(req: NextRequest) {
       styleId,
       flavourId,
       customFlavourText,
+      weightId,
+      size,
       personalisationText,
       isEggless,
+      theme,
       occasion,
+      decorations,
     } = body;
 
     const rawToppings: string[] = body.selectedToppings || body.toppings || [];
@@ -43,15 +47,20 @@ export async function POST(req: NextRequest) {
     const customizationInput: BrownieCustomizationInput = {
       styleId: style.id,
       styleName: style.name,
+      shape: style.name,
       flavourId: flavour.id,
       flavourName: flavour.isCustom && customFlavourText ? customFlavourText : flavour.name,
       customFlavourText,
+      weightId: weightId,
+      size: size || weightId,
       selectedToppings: rawToppings,
       toppingNames: matchedToppings.map((t) => t.name),
       selectedExtras: rawExtras,
       extraNames: matchedExtras.map((a) => a.name),
+      decorations: Array.isArray(decorations) ? decorations : undefined,
       personalisationText,
       isEggless,
+      theme: theme || occasion,
       occasion,
     };
 

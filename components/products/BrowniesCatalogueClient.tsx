@@ -23,6 +23,7 @@ export default function BrowniesCatalogueClient({
   activeOffers,
 }: BrowniesCatalogueClientProps) {
   const [selectedCategory, setSelectedCategory] = useState<string>("all");
+  const [selectedWeight, setSelectedWeight] = useState<string>("all");
   const [searchQuery, setSearchQuery] = useState<string>("");
   const [egglessOnly, setEgglessOnly] = useState<boolean>(false);
   const [customizableOnly, setCustomizableOnly] = useState<boolean>(false);
@@ -40,6 +41,15 @@ export default function BrowniesCatalogueClient({
     // Category filter
     if (selectedCategory !== "all") {
       list = list.filter((p) => p.categoryId === selectedCategory);
+    }
+
+    // Weight filter
+    if (selectedWeight !== "all") {
+      list = list.filter(
+        (p) =>
+          (p.weights && p.weights.includes(selectedWeight)) ||
+          (p.variants && p.variants.some((v) => v.weight === selectedWeight))
+      );
     }
 
     // Search query filter (name, flavours, shortDescription, categoryName)
@@ -76,10 +86,11 @@ export default function BrowniesCatalogueClient({
     }
 
     return list;
-  }, [initialProducts, selectedCategory, searchQuery, egglessOnly, customizableOnly, sortBy]);
+  }, [initialProducts, selectedCategory, selectedWeight, searchQuery, egglessOnly, customizableOnly, sortBy]);
 
   const resetAllFilters = () => {
     setSelectedCategory("all");
+    setSelectedWeight("all");
     setSearchQuery("");
     setEgglessOnly(false);
     setCustomizableOnly(false);
@@ -181,6 +192,22 @@ export default function BrowniesCatalogueClient({
                 </span>
                 <span>Customizable</span>
               </button>
+
+              {/* Size / Weight Selector */}
+              <div className="relative">
+                <select
+                  value={selectedWeight}
+                  onChange={(e) => setSelectedWeight(e.target.value)}
+                  className="appearance-none bg-cream-50 border border-cocoa-900/15 rounded-full pl-3.5 pr-8 py-2 text-xs font-medium text-cocoa-900 focus:outline-none focus:ring-2 focus:ring-cocoa-700 cursor-pointer shadow-xs"
+                  aria-label="Filter by weight"
+                >
+                  <option value="all">All Sizes</option>
+                  <option value="250g">250g</option>
+                  <option value="500g">500g</option>
+                  <option value="1kg">1kg</option>
+                </select>
+                <ArrowUpDown className="w-3 h-3 text-cocoa-600 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+              </div>
 
               {/* Sort Selector */}
               <div className="relative">

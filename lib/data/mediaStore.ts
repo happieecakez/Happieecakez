@@ -1,5 +1,5 @@
 import { MediaItem, CreateMediaInput, UpdateMediaInput, MediaUsage } from "@/types/media";
-import { getSupabaseClient } from "@/lib/supabase/client";
+import { getSupabaseServerClient } from "@/lib/supabase/server";
 
 // Global in-memory fallback store
 const globalStore = globalThis as unknown as {
@@ -204,7 +204,7 @@ export async function getAdminMedia(filters?: {
   search?: string;
   sortBy?: "newest" | "oldest" | "name" | "size";
 }): Promise<MediaItem[]> {
-  const supabase = getSupabaseClient();
+  const supabase = getSupabaseServerClient();
   let results: MediaItem[] = [];
 
   if (supabase) {
@@ -262,9 +262,9 @@ export async function getAdminMedia(filters?: {
 }
 
 export async function getAdminMediaById(id: string): Promise<MediaItem | null> {
-  const supabase = getSupabaseClient();
+  const supabase = getSupabaseServerClient();
   if (supabase) {
-    const { data, error } = await supabase.from("media").select("*").eq("id", id).single();
+    const { data, error } = await supabase.from("media").select("*").eq("id", id).maybeSingle();
     if (!error && data) {
       return mapSupabaseMediaToModel(data);
     }
@@ -308,9 +308,9 @@ export async function createAdminMedia(input: CreateMediaInput): Promise<MediaIt
 
   const newMedia = normalizeMediaItem(rawItem);
 
-  const supabase = getSupabaseClient();
+  const supabase = getSupabaseServerClient();
   if (supabase) {
-    await supabase.from("media").insert({
+    const { error } = await supabase.from("media").insert({
       id: newMedia.id,
       file_name: newMedia.fileName,
       storage_path: newMedia.storagePath,
@@ -323,6 +323,10 @@ export async function createAdminMedia(input: CreateMediaInput): Promise<MediaIt
       created_at: newMedia.createdAt,
       updated_at: newMedia.updatedAt,
     });
+    if (error) {
+      console.error("[createAdminMedia] Supabase error:", error.message, error.hint);
+      throw new Error(`Failed to save media metadata in database: ${error.message}`);
+    }
   }
 
   globalStore.__happieeMedia = [newMedia, ...(globalStore.__happieeMedia || [])];
@@ -344,9 +348,9 @@ export async function updateAdminMedia(
     updatedAt: new Date().toISOString(),
   });
 
-  const supabase = getSupabaseClient();
+  const supabase = getSupabaseServerClient();
   if (supabase) {
-    await supabase
+    const { error } = await supabase
       .from("media")
       .update({
         alt_text: updated.altText,
@@ -355,6 +359,10 @@ export async function updateAdminMedia(
         updated_at: updated.updatedAt,
       })
       .eq("id", id);
+    if (error) {
+      console.error("[updateAdminMedia] Supabase error:", error.message, error.hint);
+      throw new Error(`Failed to update media item in database: ${error.message}`);
+    }
   }
 
   const idx = globalStore.__happieeMedia?.findIndex((m) => m.id === id) ?? -1;
@@ -522,9 +530,21 @@ export async function deleteAdminMedia(
     };
   }
 
-  const supabase = getSupabaseClient();
+  const supabase = getSupabaseServerClient();
   if (supabase) {
-    await supabase.from("media").delete().eq("id", id);
+    // Delete file from Supabase Storage if storagePath exists
+    if (media.storagePath) {
+      try {
+        await supabase.storage.from("happiee-media").remove([media.storagePath]);
+      } catch (storageErr) {
+        console.warn("[deleteAdminMedia] Supabase Storage removal warning:", storageErr);
+      }
+    }
+    const { error } = await supabase.from("media").delete().eq("id", id);
+    if (error) {
+      console.error("[deleteAdminMedia] Supabase error:", error.message, error.hint);
+      throw new Error(`Failed to delete media from database: ${error.message}`);
+    }
   }
 
   globalStore.__happieeMedia = (globalStore.__happieeMedia || []).filter(

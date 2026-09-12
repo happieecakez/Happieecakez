@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { isAdminAuthenticated } from "@/lib/admin/auth";
 import { getAdminMedia, createAdminMedia } from "@/lib/data/mediaStore";
-import { getSupabaseAdminClient } from "@/lib/supabase/client";
+import { getSupabaseServerClient } from "@/lib/supabase/server";
 import { MediaCategory } from "@/types/media";
 import {
   validateUploadedImage,
@@ -80,7 +80,7 @@ export async function POST(req: NextRequest) {
       let publicUrl = "";
 
       // Try Supabase Storage if configured
-      const supabaseAdmin = getSupabaseAdminClient();
+      const supabaseAdmin = getSupabaseServerClient();
       if (supabaseAdmin) {
         try {
           const { error: uploadError } = await supabaseAdmin.storage

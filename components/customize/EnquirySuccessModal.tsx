@@ -78,3 +78,5 @@ export const EnquirySuccessModal: React.FC<EnquirySuccessModalProps> = ({
     </div>
   );
 };
+
+export default EnquirySuccessModal;

@@ -1,5 +1,7 @@
+import { cache } from "react";
 import { HomepageData } from "@/types/homepage";
-import { getSupabaseClient } from "@/lib/supabase/client";
+import { getSupabaseServerClient } from "@/lib/supabase/server";
+import { revalidatePath } from "next/cache";
 
 const globalStore = globalThis as unknown as {
   __happieeHomepage?: HomepageData;
@@ -238,21 +240,21 @@ if (!globalStore.__happieeHomepage) {
   globalStore.__happieeHomepage = JSON.parse(JSON.stringify(defaultHomepageData));
 }
 
-export async function getHomepageData(): Promise<HomepageData> {
-  const supabase = getSupabaseClient();
+export const getHomepageData = cache(async function getHomepageData(): Promise<HomepageData> {
+  const supabase = getSupabaseServerClient();
   if (supabase) {
     const { data, error } = await supabase
       .from("homepage_settings")
       .select("data")
       .eq("id", "current")
-      .single();
+      .maybeSingle();
     if (!error && data && data.data) {
       return mergeWithDefaults(data.data as Partial<HomepageData>);
     }
   }
 
   return mergeWithDefaults(globalStore.__happieeHomepage || defaultHomepageData);
-}
+});
 
 export async function updateHomepageData(
   patch: Partial<HomepageData>
@@ -274,14 +276,22 @@ export async function updateHomepageData(
     updatedAt: new Date().toISOString(),
   };
 
-  const supabase = getSupabaseClient();
+  const supabase = getSupabaseServerClient();
   if (supabase) {
-    await supabase.from("homepage_settings").upsert({
+    const { error } = await supabase.from("homepage_settings").upsert({
       id: "current",
       data: updated,
       updated_at: updated.updatedAt,
     });
+    if (error) {
+      console.error("[updateHomepageData] Supabase error:", error.message, error.hint);
+      throw new Error(`Failed to save homepage settings: ${error.message}`);
+    }
   }
+
+  try {
+    revalidatePath("/");
+  } catch {}
 
   globalStore.__happieeHomepage = updated;
   return updated;

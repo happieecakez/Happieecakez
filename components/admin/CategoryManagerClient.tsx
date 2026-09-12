@@ -3,7 +3,7 @@
 import React, { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Category, Product } from "@/types/product";
-import { slugify } from "@/lib/data/adminStore";
+import { slugify } from "@/lib/utils";
 import {
   Plus,
   Edit3,

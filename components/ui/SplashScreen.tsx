@@ -31,13 +31,15 @@ export const SplashScreen: React.FC = () => {
       // Safe fallback on restricted storage
     }
 
+    // Mark shown immediately to guarantee zero repetition across navigation
+    try {
+      sessionStorage.setItem("happiee_splash_shown", "true");
+    } catch {}
+
     // Check for reduced motion preference
     const mediaQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
     if (mediaQuery.matches) {
       setPrefersReducedMotion(true);
-      try {
-        sessionStorage.setItem("happiee_splash_shown", "true");
-      } catch {}
       return; // Skip splash for reduced motion
     }
 
@@ -47,18 +49,27 @@ export const SplashScreen: React.FC = () => {
     setQuote(randomQuote);
     setIsVisible(true);
 
-    // Auto-dismiss target: snappy boutique presentation (~750ms)
+    // Fast, non-blocking boutique presentation (~320ms)
     const timer = setTimeout(() => {
-      handleDismiss();
-    }, 750);
+      setIsVisible(false);
+    }, 320);
 
-    return () => clearTimeout(timer);
+    // Immediate dismissal on any interaction
+    const handleQuickDismiss = () => {
+      setIsVisible(false);
+    };
+
+    window.addEventListener("scroll", handleQuickDismiss, { passive: true, once: true });
+    window.addEventListener("keydown", handleQuickDismiss, { once: true });
+
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener("scroll", handleQuickDismiss);
+      window.removeEventListener("keydown", handleQuickDismiss);
+    };
   }, []);
 
   const handleDismiss = () => {
-    try {
-      sessionStorage.setItem("happiee_splash_shown", "true");
-    } catch {}
     setIsVisible(false);
   };
 

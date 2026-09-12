@@ -138,6 +138,19 @@ export const productSchema = z.object({
   sale_price: z.number().positive().max(100000).optional().nullable().transform((v) => (v !== null ? v : undefined)),
   priceLabel: z.string().max(50).optional().default('Price on enquiry'),
   weights: z.array(z.string()).optional().default(['500g', '1kg']),
+  variants: z
+    .array(
+      z.object({
+        id: z.string().optional(),
+        productId: z.string().optional(),
+        weight: z.string(),
+        price: z.number().nullable().optional(),
+        priceLabel: z.string().optional(),
+        available: z.boolean().optional().default(true),
+        sortOrder: z.number().optional().default(1),
+      })
+    )
+    .optional(),
   flavours: z.array(z.string()).optional().default([]),
   egglessAvailable: z.boolean().optional().default(true),
   eggless_only: z.boolean().optional().default(true),

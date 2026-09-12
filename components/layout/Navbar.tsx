@@ -73,6 +73,7 @@ export const Navbar: React.FC<NavbarProps> = () => {
               <Link
                 key={link.href}
                 href={link.href}
+                prefetch={true}
                 className={cn(
                   "text-sm font-medium tracking-wide transition-colors relative py-1 focus:outline-none focus-visible:ring-2 focus-visible:ring-cocoa-700 rounded-sm",
                   isActive
@@ -123,6 +124,7 @@ export const Navbar: React.FC<NavbarProps> = () => {
                 <Link
                   key={link.href}
                   href={link.href}
+                  prefetch={true}
                   className={cn(
                     "text-base font-medium py-2 px-3 rounded-lg transition-colors",
                     isActive

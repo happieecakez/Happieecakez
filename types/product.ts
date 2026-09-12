@@ -24,6 +24,16 @@ export interface CustomizationOption {
   requiresPreorder: boolean;
 }
 
+export interface ProductVariant {
+  id?: string;
+  productId?: string;
+  weight: string;
+  price?: number | null;
+  priceLabel?: string;
+  available: boolean;
+  sortOrder: number;
+}
+
 export interface Product {
   id: string;
   name: string;
@@ -38,6 +48,7 @@ export interface Product {
   price?: number | null;
   priceLabel?: string;
   weights: string[];
+  variants?: ProductVariant[];
   flavours?: string[];
   egglessAvailable: boolean;
   customizable: boolean;

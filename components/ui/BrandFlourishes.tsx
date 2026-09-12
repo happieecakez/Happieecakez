@@ -104,3 +104,5 @@ export const BrandSparkle: React.FC<{ className?: string }> = ({ className }) =>
     <path d="M12 0L14 9L23 12L14 15L12 24L10 15L1 12L10 9L12 0Z" />
   </svg>
 );
+
+export default RibbonBow;

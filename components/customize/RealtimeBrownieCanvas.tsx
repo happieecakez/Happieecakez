@@ -74,7 +74,12 @@ export const RealtimeBrownieCanvas: React.FC<RealtimeBrownieCanvasProps> = ({
     previewImageUrl ||
     matchPhotorealisticBrownieAsset({
       styleId: style?.id || "classic-brownie",
+      styleName: style?.name,
+      shape: style?.name,
       flavourId: flavour?.id || "classic-fudge",
+      flavourName: displayFlavour,
+      weightId: weight?.id,
+      size: displayWeight,
       personalisationText,
       selectedToppings: selectedToppings.map((t) => t.id),
       selectedExtras: selectedAddOns.map((a) => a.id),
@@ -249,7 +254,7 @@ export const RealtimeBrownieCanvas: React.FC<RealtimeBrownieCanvasProps> = ({
             ) : hasGeneratedOnce ? (
               <>
                 <RefreshCw className="w-4 h-4 text-amber-300" />
-                <span>Update My Brownie</span>
+                <span>Regenerate Preview</span>
               </>
             ) : (
               <>
@@ -281,4 +286,6 @@ export const RealtimeBrownieCanvas: React.FC<RealtimeBrownieCanvasProps> = ({
     </div>
   );
 };
+
+export default RealtimeBrownieCanvas;
 

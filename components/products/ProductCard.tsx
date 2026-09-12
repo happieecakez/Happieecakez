@@ -22,6 +22,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
         {/* Product Image Stage */}
         <Link
           href={`/brownies/${product.slug}`}
+          prefetch={true}
           className="block relative overflow-hidden bg-cream-200"
           tabIndex={-1}
           aria-hidden="true"
@@ -64,7 +65,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
           </div>
 
           <h3 className="font-serif text-xl text-cocoa-950 font-normal leading-snug group-hover:text-cocoa-700 transition-colors">
-            <Link href={`/brownies/${product.slug}`}>
+            <Link href={`/brownies/${product.slug}`} prefetch={true}>
               {product.name}
             </Link>
           </h3>
@@ -106,6 +107,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
           productOrder={{
             productName: product.name,
             weight: product.weights?.[0],
+            priceShown: product.price ? `₹${product.price}` : (product.priceLabel || "Price on enquiry"),
             eggless: product.egglessAvailable,
             quantity: 1,
           }}

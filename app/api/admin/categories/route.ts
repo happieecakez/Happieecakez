@@ -43,7 +43,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ success: true, category: created }, { status: 201 });
   } catch (err) {
     console.error("[API Admin Categories POST]", err);
-    return NextResponse.json({ error: "Failed to create category" }, { status: 500 });
+    return NextResponse.json({ error: err instanceof Error ? err.message : "Failed to create category" }, { status: 500 });
   }
 }
 

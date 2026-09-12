@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import React, { useState } from "react";
 import Image from "next/image";
@@ -85,6 +85,7 @@ export const BrandLogo: React.FC<BrandLogoProps> = ({
     return (
       <Link
         href="/"
+        prefetch={true}
         aria-label="Happiee-Cakez — Home"
         className="group inline-flex items-center focus:outline-none focus-visible:ring-2 focus-visible:ring-cocoa-700 focus-visible:ring-offset-2 rounded-full"
       >

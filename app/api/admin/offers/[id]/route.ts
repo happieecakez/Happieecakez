@@ -124,7 +124,7 @@ export async function PUT(
     return NextResponse.json({ success: true, offer: updated });
   } catch (err) {
     console.error("[API Admin Offer PUT]", err);
-    return NextResponse.json({ error: "Failed to update offer" }, { status: 500 });
+    return NextResponse.json({ error: err instanceof Error ? err.message : "Failed to update offer" }, { status: 500 });
   }
 }
 
@@ -152,6 +152,6 @@ export async function DELETE(
     return NextResponse.json({ success: true, message: "Offer deleted" });
   } catch (err) {
     console.error("[API Admin Offer DELETE]", err);
-    return NextResponse.json({ error: "Failed to delete offer" }, { status: 500 });
+    return NextResponse.json({ error: err instanceof Error ? err.message : "Failed to delete offer" }, { status: 500 });
   }
 }

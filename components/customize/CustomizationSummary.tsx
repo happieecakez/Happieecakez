@@ -253,3 +253,5 @@ export const CustomizationSummary: React.FC<CustomizationSummaryProps> = ({
     </aside>
   );
 };
+
+export default CustomizationSummary;

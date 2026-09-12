@@ -30,7 +30,7 @@ export async function PUT(
     return NextResponse.json({ success: true, category: updated });
   } catch (err) {
     console.error("[API Admin Categories PUT]", err);
-    return NextResponse.json({ error: "Failed to update category" }, { status: 500 });
+    return NextResponse.json({ error: err instanceof Error ? err.message : "Failed to update category" }, { status: 500 });
   }
 }
 
@@ -60,7 +60,7 @@ export async function DELETE(
     return NextResponse.json({ success: true, message: "Category deleted" });
   } catch (err) {
     console.error("[API Admin Categories DELETE]", err);
-    return NextResponse.json({ error: "Failed to delete category" }, { status: 500 });
+    return NextResponse.json({ error: err instanceof Error ? err.message : "Failed to delete category" }, { status: 500 });
   }
 }
 

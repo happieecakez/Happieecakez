@@ -2,7 +2,7 @@ import { Metadata } from "next";
 import Link from "next/link";
 import { ChevronRight } from "lucide-react";
 import { SectionHeading } from "@/components/ui/SectionHeading";
-import { CustomBrownieBuilder } from "@/components/customize/CustomBrownieBuilder";
+import { LiveBrownieCustomizer } from "@/components/customize/LiveBrownieCustomizer";
 import {
   getCustomizationStyles,
   getCustomizationFlavours,
@@ -83,8 +83,8 @@ export default async function CustomizePage() {
           align="center"
         />
 
-        {/* Customization Atelier Visual Flow */}
-        <CustomBrownieBuilder
+        {/* Live Single-Page Brownie Customizer */}
+        <LiveBrownieCustomizer
           initialStyles={styles}
           initialFlavours={flavours}
           initialToppings={toppings}

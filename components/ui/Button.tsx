@@ -7,10 +7,11 @@ export interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElemen
   size?: "sm" | "md" | "lg";
   href?: string;
   isExternal?: boolean;
+  prefetch?: boolean;
 }
 
 export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
-  ({ className, variant = "primary", size = "md", href, isExternal, children, ...props }, ref) => {
+  ({ className, variant = "primary", size = "md", href, isExternal, prefetch = true, children, ...props }, ref) => {
     const baseStyles =
       "inline-flex items-center justify-center font-medium rounded-full tracking-wide transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cocoa-600 focus-visible:ring-offset-2 disabled:opacity-50 disabled:pointer-events-none select-none cursor-pointer";
 
@@ -49,7 +50,7 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
         );
       }
       return (
-        <Link href={href} className={combinedClasses}>
+        <Link href={href} prefetch={prefetch} className={combinedClasses}>
           {children}
         </Link>
       );

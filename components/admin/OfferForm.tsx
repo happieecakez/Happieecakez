@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { Offer, CreateOfferInput, OfferType } from "@/types/offer";
 import { Product } from "@/types/product";
-import { slugify } from "@/lib/data/adminStore";
+import { slugify } from "@/lib/utils";
 import {
   ArrowLeft,
   Save,

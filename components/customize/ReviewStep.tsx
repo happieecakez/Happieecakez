@@ -66,24 +66,43 @@ export const ReviewStep: React.FC<ReviewStepProps> = ({
 
   const toppingNames = selectedToppings.map((t) => t.name);
 
+  const resolvedShape =
+    style.id === "letter-brownie"
+      ? `Letter '${personalisationText || "H"}'`
+      : style.id === "number-brownie"
+      ? `Number '${personalisationText || "5"}'`
+      : style.id === "brownie-box"
+      ? "Gift Box (Assorted)"
+      : style.id === "slab-brownie"
+      ? "Celebration Slab"
+      : style.id === "individual-brownies"
+      ? "Individual Brownies"
+      : "Square Brownie";
+
+  const resolvedDecorations =
+    selectedAddOns.length > 0
+      ? selectedAddOns.map((a) => a.name)
+      : undefined;
+
   // Build the structured enquiry object conforming to CustomBrownieEnquiry
   const customBrownieEnquiry: CustomBrownieEnquiry = {
     style: style.name,
+    shape: resolvedShape,
     flavour: displayFlavour,
     customFlavour: flavour.isCustom ? customFlavourText : undefined,
     toppings: toppingNames.length > 0 ? toppingNames : undefined,
+    decorations: resolvedDecorations,
     weight:
       style.supportsQuantity && quantity
         ? `${quantity} Packs (${displayWeight})`
         : displayWeight,
+    size: displayWeight,
     eggless: isEggless,
     text: personalisationText || undefined,
     quantity: style.supportsQuantity ? quantity : undefined,
-    extras:
-      selectedAddOns.length > 0
-        ? selectedAddOns.map((a) => a.name)
-        : undefined,
-    occasion: occasion || undefined,
+    extras: resolvedDecorations,
+    theme: occasion || occasionOption?.name || undefined,
+    occasion: occasion || occasionOption?.name || undefined,
     preferredDate: preferredDate || undefined,
     specialInstructions: specialInstructions || undefined,
     previewImage: previewImageUrl || undefined,
@@ -273,4 +292,6 @@ export const ReviewStep: React.FC<ReviewStepProps> = ({
     </div>
   );
 };
+
+export default ReviewStep;
 

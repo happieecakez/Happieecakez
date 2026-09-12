@@ -52,7 +52,7 @@ export async function PUT(
     return NextResponse.json({ success: true, product: updated });
   } catch (err) {
     console.error("[API Admin Products PUT]", err);
-    return NextResponse.json({ error: "Failed to update product" }, { status: 500 });
+    return NextResponse.json({ error: err instanceof Error ? err.message : "Failed to update product" }, { status: 500 });
   }
 }
 
@@ -80,7 +80,7 @@ export async function DELETE(
     return NextResponse.json({ success: true, message: "Product deleted" });
   } catch (err) {
     console.error("[API Admin Products DELETE]", err);
-    return NextResponse.json({ error: "Failed to delete product" }, { status: 500 });
+    return NextResponse.json({ error: err instanceof Error ? err.message : "Failed to delete product" }, { status: 500 });
   }
 }
 

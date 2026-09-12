@@ -1,17 +1,19 @@
-﻿"use client";
+"use client";
 
 import React, { useState, useEffect } from "react";
 import { usePathname } from "next/navigation";
-import { motion, AnimatePresence } from "framer-motion";
-import { SplashScreen } from "@/components/ui/SplashScreen";
+import { motion } from "framer-motion";
 
-interface BrandExperienceProviderProps {
+interface PageTransitionProps {
   children: React.ReactNode;
 }
 
-export const BrandExperienceProvider: React.FC<BrandExperienceProviderProps> = ({
-  children,
-}) => {
+/**
+ * Fast, non-blocking page content transition.
+ * Never unmounts persistent layout shells (Navbar, Footer, OfferBanner).
+ * Does NOT use mode="wait", ensuring near-instant page changes.
+ */
+export const PageTransition: React.FC<PageTransitionProps> = ({ children }) => {
   const pathname = usePathname();
   const [prefersReducedMotion, setPrefersReducedMotion] = useState(false);
 
@@ -24,24 +26,25 @@ export const BrandExperienceProvider: React.FC<BrandExperienceProviderProps> = (
     return () => mediaQuery.removeEventListener("change", handler);
   }, []);
 
-  return (
-    <>
-      {/* Session-based branded opening splash screen */}
-      <SplashScreen />
+  if (prefersReducedMotion) {
+    return <div className="w-full flex-1 flex flex-col">{children}</div>;
+  }
 
-      {/* Lightweight, high-performance page transition (180ms) */}
-      <AnimatePresence mode="wait" initial={false}>
-        <motion.div
-          key={pathname}
-          initial={prefersReducedMotion ? { opacity: 1 } : { opacity: 0.96 }}
-          animate={{ opacity: 1 }}
-          exit={prefersReducedMotion ? { opacity: 1 } : { opacity: 0.96 }}
-          transition={{ duration: 0.18, ease: "easeOut" }}
-          className="min-h-screen flex flex-col"
-        >
-          {children}
-        </motion.div>
-      </AnimatePresence>
-    </>
+  return (
+    <motion.div
+      key={pathname}
+      initial={{ opacity: 0.96 }}
+      animate={{ opacity: 1 }}
+      transition={{ duration: 0.12, ease: "easeOut" }}
+      className="w-full flex-1 flex flex-col"
+    >
+      {children}
+    </motion.div>
   );
+};
+
+export const BrandExperienceProvider: React.FC<{ children: React.ReactNode }> = ({
+  children,
+}) => {
+  return <>{children}</>;
 };

@@ -1,7 +1,6 @@
 import { createClient, SupabaseClient } from "@supabase/supabase-js";
 
 let supabaseClient: SupabaseClient | null = null;
-let supabaseAdminClient: SupabaseClient | null = null;
 
 export function getSupabaseClient(): SupabaseClient | null {
   if (supabaseClient) return supabaseClient;
@@ -24,29 +23,5 @@ export function getSupabaseClient(): SupabaseClient | null {
   } catch (err) {
     console.warn("Could not initialize Supabase client:", err);
     return null;
-  }
-}
-
-export function getSupabaseAdminClient(): SupabaseClient | null {
-  if (supabaseAdminClient) return supabaseAdminClient;
-
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
-
-  if (!url || !serviceKey) {
-    return getSupabaseClient();
-  }
-
-  try {
-    supabaseAdminClient = createClient(url, serviceKey, {
-      auth: {
-        persistSession: false,
-        autoRefreshToken: false,
-      },
-    });
-    return supabaseAdminClient;
-  } catch (err) {
-    console.warn("Could not initialize Supabase admin client:", err);
-    return getSupabaseClient();
   }
 }

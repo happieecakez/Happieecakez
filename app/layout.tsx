@@ -12,8 +12,8 @@ import {
   generateLocalBusinessSchema,
 } from "@/lib/seo/structured-data";
 import { JsonLd } from "@/components/seo/JsonLd";
-
-import { BrandExperienceProvider } from "@/components/providers/BrandExperienceProvider";
+import { SplashScreen } from "@/components/ui/SplashScreen";
+import { PageTransition } from "@/components/providers/BrandExperienceProvider";
 
 const playfair = Playfair_Display({
   variable: "--font-serif",
@@ -69,25 +69,27 @@ export default async function RootLayout({
           Skip to main content
         </a>
 
-        {/* Brand Experience Provider managing Session Splash Screen & Fast Route Transitions */}
-        <BrandExperienceProvider>
-          {/* Top Fresh Batch Announcement Bar */}
-          <OfferBanner />
+        {/* Session-based branded opening splash screen */}
+        <SplashScreen />
 
-          {/* Global Navigation */}
-          <Navbar settings={settings} />
+        {/* Top Fresh Batch Announcement Bar - PERSISTENT */}
+        <OfferBanner />
 
-          {/* Main Content Area */}
-          <main id="main-content" className="flex-1">
+        {/* Global Navigation - PERSISTENT */}
+        <Navbar settings={settings} />
+
+        {/* Main Content Area with fast non-blocking page transition */}
+        <main id="main-content" className="flex-1 flex flex-col">
+          <PageTransition>
             {children}
-          </main>
+          </PageTransition>
+        </main>
 
-          {/* Reusable Floating WhatsApp Conversion Trigger */}
-          <WhatsAppButton variant="floating" />
+        {/* Reusable Floating WhatsApp Conversion Trigger - PERSISTENT */}
+        <WhatsAppButton variant="floating" />
 
-          {/* Artisanal Footer */}
-          <Footer settings={settings} />
-        </BrandExperienceProvider>
+        {/* Artisanal Footer - PERSISTENT */}
+        <Footer settings={settings} />
       </body>
     </html>
   );

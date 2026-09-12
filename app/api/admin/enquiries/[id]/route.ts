@@ -71,6 +71,34 @@ export async function PUT(
     return NextResponse.json({ success: true, enquiry: updatedEnquiry });
   } catch (err) {
     console.error("[API Admin Enquiries PUT]", err);
-    return NextResponse.json({ error: "Failed to update enquiry" }, { status: 500 });
+    return NextResponse.json({ error: err instanceof Error ? err.message : "Failed to update enquiry" }, { status: 500 });
+  }
+}
+
+export async function DELETE(
+  _req: NextRequest,
+  { params }: { params: Promise<{ id: string }> }
+) {
+  const isAuth = await isAdminAuthenticated();
+  if (!isAuth) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  const { id } = await params;
+  try {
+    const { deleteAdminEnquiry } = await import("@/lib/data/adminStore");
+    await deleteAdminEnquiry(id);
+
+    await recordAuditLog({
+      action: "enquiry_deleted",
+      resourceType: "enquiry",
+      resourceId: id,
+      details: { id },
+    });
+
+    return NextResponse.json({ success: true, message: "Enquiry deleted successfully" });
+  } catch (err) {
+    console.error("[API Admin Enquiries DELETE]", err);
+    return NextResponse.json({ error: err instanceof Error ? err.message : "Failed to delete enquiry" }, { status: 500 });
   }
 }

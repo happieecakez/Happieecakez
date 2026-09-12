@@ -1,6 +1,7 @@
 export interface ProductEnquiryData {
   productName: string;
   weight?: string;
+  priceShown?: string;
   eggless?: boolean;
   quantity?: number;
   productId?: string;
@@ -9,14 +10,18 @@ export interface ProductEnquiryData {
 
 export interface CustomEnquiryData {
   style: string;
+  shape?: string;
   text?: string;
   flavour?: string;
   customFlavour?: string;
   toppings?: string[];
+  decorations?: string[];
   weight?: string;
+  size?: string;
   eggless?: boolean;
   quantity?: number;
   extras?: string[];
+  theme?: string;
   occasion?: string;
   preferredDate?: string;
   specialInstructions?: string;
