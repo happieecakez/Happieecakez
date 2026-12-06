@@ -1,135 +1,131 @@
 import React from "react";
-import { Sparkles, ArrowRight } from "lucide-react";
-import { Button } from "@/components/ui/Button";
-import { RibbonBow, CocoaPodBotanical } from "@/components/ui/BrandFlourishes";
-import { OrnamentalDivider } from "@/components/ui/OrnamentalDivider";
+import Link from "next/link";
+import Image from "next/image";
+import { ArrowRight, Award, Flame, SlidersHorizontal } from "lucide-react";
 import { HeroSectionData } from "@/types/homepage";
-import BoutiqueImage from "@/components/ui/BoutiqueImage";
+import { HeroHandwritingPhrase } from "@/components/home/HeroHandwritingPhrase";
 
 interface HeroProps {
   data?: HeroSectionData;
 }
 
 export const Hero: React.FC<HeroProps> = ({ data }) => {
-  const heading = data?.heading || "Brownies Made for Happy Moments.";
   const description =
     data?.description ||
-    "Handcrafted brownies, thoughtful flavours and custom creations made specially for you with pure chocolate and small-batch care.";
-  const badgeText =
-    data?.badgeText || "Boutique Artisan Bakery • \"Your Daily Dose of Happiness\"";
+    "Artisanal, fudgy and irresistibly chocolatey brownies for every mood and every celebration.";
   const primaryCtaText = data?.primaryCtaText || "Explore Brownies";
   const primaryCtaLink = data?.primaryCtaLink || "/brownies";
-  const secondaryCtaText = data?.secondaryCtaText || "Create Your Brownie";
+  const secondaryCtaText = data?.secondaryCtaText || "Customize Yours";
   const secondaryCtaLink = data?.secondaryCtaLink || "/customize";
-  const image =
-    data?.image ||
-    "https://images.unsplash.com/photo-1606313564200-e75d5e30476c?auto=format&fit=crop&w=1200&q=85";
-  const imageAlt =
-    data?.imageAlt || "Happiee-Cakez handcrafted fudgy brownies with crinkly tops";
 
   return (
-    <section className="relative overflow-hidden bg-parchment-light pt-8 pb-16 md:pt-14 md:pb-24 border-b border-cocoa-900/10">
-      {/* Background cocoa pod engravings */}
-      <div className="absolute top-2 left-0 pointer-events-none hidden sm:block opacity-15">
-        <CocoaPodBotanical className="w-48 h-64 text-cocoa-800" orientation="left" />
-      </div>
-      <div className="absolute -bottom-10 right-0 pointer-events-none hidden sm:block opacity-15">
-        <CocoaPodBotanical className="w-56 h-72 text-cocoa-800" orientation="right" />
-      </div>
+    <section
+      className="relative overflow-hidden bg-[#F7EAE1] pt-12 pb-24 md:pt-20 md:pb-28 lg:py-28 min-h-[540px] lg:min-h-[600px] flex items-center"
+    >
+      {/* Optimized responsive Hero background image with high fetch priority for LCP */}
+      <Image
+        src="/images/backgrounds/hero-background.jpg"
+        alt=""
+        fill
+        priority
+        sizes="100vw"
+        className="object-cover object-[18%_bottom] md:object-left lg:object-center pointer-events-none select-none"
+      />
+      {/* Subtle cream overlay on smaller screens for text readability; transparent on desktop negative-space */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#FBF9F5]/90 via-[#FBF9F5]/70 to-[#FBF9F5]/55 lg:bg-gradient-to-r lg:from-transparent lg:via-[#FBF9F5]/30 lg:to-[#FBF9F5]/75"
+      />
 
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-center">
-          {/* Left Editorial Content */}
-          <div className="lg:col-span-7 flex flex-col items-start text-left space-y-6">
-            {/* Top Brand Flourish Tag */}
-            <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-cream-200/80 border border-cocoa-800/15 text-cocoa-900 text-xs font-medium tracking-wide">
-              <Sparkles className="w-3.5 h-3.5 text-blush-500" />
-              <span>{badgeText}</span>
-            </div>
-
-            {/* Editorial Heading */}
-            <h1 className="font-serif text-4xl sm:text-5xl md:text-6xl text-cocoa-950 font-normal tracking-tight leading-[1.12]">
-              {heading}
-            </h1>
-
-            {/* Supporting Copy */}
-            <p className="text-cocoa-800/85 text-lg sm:text-xl font-normal leading-relaxed max-w-xl">
-              {description}
-            </p>
-
-            <OrnamentalDivider className="my-1 justify-start" />
-
-            {/* Call to Action Buttons */}
-            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3.5 w-full sm:w-auto pt-2">
-              <Button href={primaryCtaLink} variant="primary" size="lg" className="group">
-                <span>{primaryCtaText}</span>
-                <ArrowRight className="w-4 h-4 ml-1 transition-transform group-hover:translate-x-1" />
-              </Button>
-              <Button href={secondaryCtaLink} variant="secondary" size="lg">
-                {secondaryCtaText}
-              </Button>
-            </div>
-
-            {/* Trust Highlights */}
-            <div className="grid grid-cols-3 gap-4 pt-4 border-t border-cocoa-900/10 w-full max-w-lg">
-              <div>
-                <span className="block font-serif text-lg font-semibold text-cocoa-950">100% Real</span>
-                <span className="text-xs text-cocoa-700/80">Couverture Chocolate</span>
-              </div>
-              <div>
-                <span className="block font-serif text-lg font-semibold text-cocoa-950">Eggless</span>
-                <span className="text-xs text-cocoa-700/80">Options on Request</span>
-              </div>
-              <div>
-                <span className="block font-serif text-lg font-semibold text-cocoa-950">Small Batch</span>
-                <span className="text-xs text-cocoa-700/80">Fresh Daily Baking</span>
-              </div>
-            </div>
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10 w-full">
+        {/* Position editorial text in the clean right negative-space area */}
+        <div className="lg:ml-auto lg:w-[54%] xl:w-[50%] flex flex-col items-start text-left space-y-6 bg-[#FBF9F5]/75 lg:bg-transparent backdrop-blur-[2px] lg:backdrop-blur-none p-6 sm:p-8 lg:p-0 rounded-3xl lg:rounded-none border border-cocoa-900/10 lg:border-none shadow-soft lg:shadow-none">
+          <div className="inline-flex items-center gap-2 text-[11px] sm:text-xs font-semibold uppercase tracking-[0.22em] text-cocoa-800">
+            <span aria-hidden="true" className="text-cocoa-500">✦</span>
+            <span>Handcrafted Brownies</span>
+            <span aria-hidden="true" className="text-cocoa-500">✦</span>
           </div>
 
-          {/* Right Asymmetrical Editorial Composition */}
-          <div className="lg:col-span-5 relative">
-            <div className="relative mx-auto max-w-md lg:max-w-none">
-              {/* Decorative Frame */}
-              <div className="relative p-3 sm:p-4 bg-cream-100/90 rounded-2xl border-2 border-cocoa-900/15 shadow-boutique">
-                <div className="relative aspect-[4/5] rounded-xl overflow-hidden shadow-inner bg-cream-100">
-                  <BoutiqueImage
-                    src={image}
-                    alt={imageAlt}
-                    fill
-                    priority
-                    sizes="(max-width: 768px) 100vw, 50vw"
-                    className="object-cover"
-                  />
-                  {/* Subtle warm vignette */}
-                  <div className="absolute inset-0 bg-gradient-to-t from-cocoa-950/60 via-transparent to-transparent pointer-events-none" />
+          <h1 className="leading-[1.06]">
+            <HeroHandwritingPhrase />
+          </h1>
 
-                  {/* Floating Tag inside picture */}
-                  <div className="absolute bottom-4 left-4 right-4 bg-cream-50/95 backdrop-blur-sm p-3.5 rounded-lg border border-cocoa-900/10 shadow-soft">
-                    <div className="flex items-center justify-between">
-                      <div>
-                        <p className="font-serif text-sm font-semibold text-cocoa-950">
-                          Handcrafted with Love
-                        </p>
-                        <p className="text-xs text-cocoa-700/80">
-                          Fudgy textures & rich cocoa notes
-                        </p>
-                      </div>
-                      <RibbonBow className="w-8 h-4 text-cocoa-900" />
-                    </div>
-                  </div>
-                </div>
-              </div>
+          <p className="text-cocoa-900/85 text-base sm:text-lg leading-relaxed max-w-md">
+            {description}
+          </p>
 
-              {/* Offset Decorative Badge */}
-              <div className="absolute -top-4 -right-4 sm:-top-5 sm:-right-5 bg-cocoa-900 text-cream-50 rounded-full w-20 h-20 sm:w-24 sm:h-24 p-2 flex flex-col items-center justify-center text-center shadow-elevated border-2 border-cream-100 select-none transform rotate-6">
-                <span className="text-[10px] sm:text-[11px] uppercase tracking-widest text-cream-300">Fresh</span>
-                <span className="font-serif text-xs sm:text-sm font-bold text-cream-50">Baked</span>
-                <span className="text-[9px] sm:text-[10px] text-blush-300">To Order</span>
+          {/* Primary & Secondary CTAs */}
+          <div className="flex flex-wrap items-center gap-3.5 pt-1">
+            <Link
+              href={primaryCtaLink}
+              className="inline-flex items-center gap-2 px-6 py-3 rounded-full bg-cocoa-900 hover:bg-cocoa-800 text-cream-50 text-sm font-semibold shadow-soft transition-all"
+            >
+              <span>{primaryCtaText}</span>
+              <ArrowRight className="w-4 h-4" />
+            </Link>
+
+            <Link
+              href={secondaryCtaLink}
+              className="inline-flex items-center gap-2 px-6 py-3 rounded-full border border-cocoa-900/25 bg-white/85 hover:bg-white text-cocoa-950 text-sm font-semibold transition-all"
+            >
+              <span>{secondaryCtaText}</span>
+            </Link>
+          </div>
+
+          {/* Three Brand Highlights */}
+          <div className="grid grid-cols-3 gap-4 sm:gap-6 pt-5 border-t border-cocoa-900/15 w-full max-w-lg">
+            <div className="flex flex-col items-start gap-1.5">
+              <div className="w-9 h-9 rounded-full border border-cocoa-900/15 bg-white/90 flex items-center justify-center text-cocoa-800">
+                <Award className="w-4 h-4" />
               </div>
+              <span className="font-serif text-xs sm:text-sm font-semibold text-cocoa-950 leading-tight">
+                Premium Ingredients
+              </span>
+              <span className="text-[11px] text-cocoa-800/80 leading-tight">
+                Only the finest, always
+              </span>
+            </div>
+
+            <div className="flex flex-col items-start gap-1.5">
+              <div className="w-9 h-9 rounded-full border border-cocoa-900/15 bg-white/90 flex items-center justify-center text-cocoa-800">
+                <Flame className="w-4 h-4" />
+              </div>
+              <span className="font-serif text-xs sm:text-sm font-semibold text-cocoa-950 leading-tight">
+                Freshly Baked
+              </span>
+              <span className="text-[11px] text-cocoa-800/80 leading-tight">
+                Made to order
+              </span>
+            </div>
+
+            <div className="flex flex-col items-start gap-1.5">
+              <div className="w-9 h-9 rounded-full border border-cocoa-900/15 bg-white/90 flex items-center justify-center text-cocoa-800">
+                <SlidersHorizontal className="w-4 h-4" />
+              </div>
+              <span className="font-serif text-xs sm:text-sm font-semibold text-cocoa-950 leading-tight">
+                Customizable
+              </span>
+              <span className="text-[11px] text-cocoa-800/80 leading-tight">
+                Create your own
+              </span>
             </div>
           </div>
         </div>
+      </div>
+
+      {/* Soft Organic Bottom Divider */}
+      <div className="absolute bottom-0 left-0 right-0 pointer-events-none leading-none">
+        <svg
+          viewBox="0 0 1440 56"
+          fill="none"
+          className="w-full h-7 sm:h-11 text-[#FBF9F5]"
+          preserveAspectRatio="none"
+        >
+          <path
+            d="M0 32C240 60 480 4 720 28C960 52 1200 10 1440 34V56H0V32Z"
+            fill="currentColor"
+          />
+        </svg>
       </div>
     </section>
   );

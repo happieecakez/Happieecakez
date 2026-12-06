@@ -29,9 +29,6 @@ interface ReviewStepProps {
   occasionOption?: OccasionOption;
   preferredDate?: string;
   specialInstructions?: string;
-  previewImageUrl?: string;
-  previewStatus?: "idle" | "composing" | "generating" | "success" | "fallback";
-  onRequestEnhancedPreview?: () => void;
   onSendEnquiry: () => void;
 }
 
@@ -50,9 +47,6 @@ export const ReviewStep: React.FC<ReviewStepProps> = ({
   occasionOption,
   preferredDate,
   specialInstructions,
-  previewImageUrl,
-  previewStatus = "idle",
-  onRequestEnhancedPreview,
   onSendEnquiry,
 }) => {
   const displayFlavour = flavour.isCustom
@@ -105,7 +99,6 @@ export const ReviewStep: React.FC<ReviewStepProps> = ({
     occasion: occasion || occasionOption?.name || undefined,
     preferredDate: preferredDate || undefined,
     specialInstructions: specialInstructions || undefined,
-    previewImage: previewImageUrl || undefined,
   };
 
   return (
@@ -136,9 +129,6 @@ export const ReviewStep: React.FC<ReviewStepProps> = ({
         personalisationText={personalisationText}
         occasion={occasionOption}
         quantity={quantity}
-        previewImageUrl={previewImageUrl}
-        previewStatus={previewStatus}
-        onRequestEnhancedPreview={onRequestEnhancedPreview}
         onSendWhatsAppEnquiry={onSendEnquiry}
       />
 

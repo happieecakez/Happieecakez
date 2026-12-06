@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { isAdminAuthenticated } from "@/lib/admin/auth";
 import { getAdminProducts, createAdminProduct } from "@/lib/data/adminStore";
 import { ProductInputSchema } from "@/lib/security/validation";
+import { readBoundedJson } from "@/lib/security/schemas";
 import { recordAuditLog } from "@/lib/security/auditLog";
 import { Product, ProductCategory } from "@/types/product";
 
@@ -22,8 +23,12 @@ export async function POST(req: NextRequest) {
   }
 
   try {
-    const rawBody = await req.json();
-    const parsed = ProductInputSchema.safeParse(rawBody);
+    const bodyResult = await readBoundedJson(req);
+    if (!bodyResult.ok) {
+      return NextResponse.json({ error: bodyResult.error }, { status: bodyResult.status });
+    }
+
+    const parsed = ProductInputSchema.safeParse(bodyResult.data);
 
     if (!parsed.success) {
       return NextResponse.json(
@@ -49,6 +54,6 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ success: true, product: created }, { status: 201 });
   } catch (err) {
     console.error("[API Admin Products POST]", err);
-    return NextResponse.json({ error: err instanceof Error ? err.message : "Failed to create product" }, { status: 500 });
+    return NextResponse.json({ error: "Failed to create product" }, { status: 500 });
   }
 }

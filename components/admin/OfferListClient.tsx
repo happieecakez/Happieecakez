@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { Offer, OfferStatus } from "@/types/offer";
 import { Product } from "@/types/product";
 import { getOfferStatus } from "@/lib/utils";
+import { SelectDropdown } from "@/components/ui/SelectDropdown";
 import {
   Search,
   Plus,
@@ -175,18 +176,20 @@ export default function OfferListClient({
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            <select
+            <SelectDropdown
               value={statusFilter}
-              onChange={(e) => setStatusFilter(e.target.value)}
-              className="bg-parchment-light border border-cocoa-900/15 rounded-xl px-3 py-2 text-xs text-cocoa-950 focus:outline-none focus:ring-2 focus:ring-cocoa-700 transition-all"
-            >
-              <option value="all">All Statuses</option>
-              <option value="active">Active Live</option>
-              <option value="scheduled">Scheduled</option>
-              <option value="expired">Ended (Expired)</option>
-              <option value="inactive">Inactive Drafts</option>
-              <option value="featured">Featured on Homepage</option>
-            </select>
+              onChange={setStatusFilter}
+              variant="compact"
+              ariaLabel="Filter offers by status"
+              options={[
+                { value: "all", label: "All Statuses" },
+                { value: "active", label: "Active Live" },
+                { value: "scheduled", label: "Scheduled" },
+                { value: "expired", label: "Ended (Expired)" },
+                { value: "inactive", label: "Inactive Drafts" },
+                { value: "featured", label: "Featured on Homepage" },
+              ]}
+            />
 
             <Link
               href="/admin/offers/new"

@@ -1,8 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
-import { revalidatePath } from "next/cache";
+import { revalidatePath, revalidateTag } from "next/cache";
 import { isAdminAuthenticated } from "@/lib/admin/auth";
-import { getSiteSettings, updateSiteSettings } from "@/lib/data/settingsStore";
+import { getSiteSettingsUncached, updateSiteSettings } from "@/lib/data/settingsStore";
 import { recordAuditLog } from "@/lib/security/auditLog";
+import { SiteSettingsUpdateSchema, readBoundedJson } from "@/lib/security/schemas";
 
 export async function GET() {
   const isAuth = await isAdminAuthenticated();
@@ -10,7 +11,7 @@ export async function GET() {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const settings = await getSiteSettings();
+  const settings = await getSiteSettingsUncached();
   return NextResponse.json({ settings });
 }
 
@@ -21,8 +22,23 @@ export async function PUT(req: NextRequest) {
   }
 
   try {
-    const body = await req.json();
-    const updated = await updateSiteSettings(body);
+    const bodyResult = await readBoundedJson(req);
+    if (!bodyResult.ok) {
+      return NextResponse.json(
+        { success: false, message: bodyResult.error },
+        { status: bodyResult.status }
+      );
+    }
+
+    const parsed = SiteSettingsUpdateSchema.safeParse(bodyResult.data);
+    if (!parsed.success) {
+      return NextResponse.json(
+        { success: false, message: "Invalid site settings payload.", errors: parsed.error.format() },
+        { status: 400 }
+      );
+    }
+
+    const updated = await updateSiteSettings(parsed.data);
 
     await recordAuditLog({
       action: "settings_updated",
@@ -31,6 +47,8 @@ export async function PUT(req: NextRequest) {
     });
 
     try {
+      revalidateTag("site-settings");
+      revalidatePath("/", "layout");
       revalidatePath("/");
       revalidatePath("/admin/settings");
     } catch {

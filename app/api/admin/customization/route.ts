@@ -11,6 +11,11 @@ import {
   updateCustomizationTopping,
   updateCustomizationStyle,
 } from "@/lib/data/customizationStore";
+import {
+  CustomizationPostSchema,
+  CustomizationPutSchema,
+  readBoundedJson,
+} from "@/lib/security/schemas";
 
 export async function GET() {
   const isAuth = await isAdminAuthenticated();
@@ -41,60 +46,69 @@ export async function POST(req: NextRequest) {
   }
 
   try {
-    const body = await req.json();
-    const { action, type, id, data, active, updates } = body;
+    const bodyResult = await readBoundedJson(req);
+    if (!bodyResult.ok) {
+      return NextResponse.json({ error: bodyResult.error }, { status: bodyResult.status });
+    }
+
+    const parsed = CustomizationPostSchema.safeParse(bodyResult.data);
+    if (!parsed.success) {
+      return NextResponse.json(
+        { error: "Validation failed", errors: parsed.error.format() },
+        { status: 400 }
+      );
+    }
+
+    const payload = parsed.data;
 
     // 1. Action-based mutations
-    if (action === "toggle_topping") {
-      const updated = await updateCustomizationTopping(id, { active: Boolean(active) });
-      return NextResponse.json({ success: true, item: updated });
-    }
-
-    if (action === "update_topping") {
-      const updated = await updateCustomizationTopping(id, updates || {});
-      return NextResponse.json({ success: true, item: updated });
-    }
-
-    if (action === "create_topping") {
-      const created = await createCustomizationTopping(data || {});
-      return NextResponse.json({ success: true, item: created });
-    }
-
-    if (action === "toggle_flavour") {
-      const updated = await updateCustomizationFlavour(id, { active: Boolean(active) });
-      return NextResponse.json({ success: true, item: updated });
-    }
-
-    if (action === "update_flavour") {
-      const updated = await updateCustomizationFlavour(id, updates || {});
-      return NextResponse.json({ success: true, item: updated });
-    }
-
-    if (action === "create_flavour") {
-      const created = await createCustomizationFlavour(data || {});
-      return NextResponse.json({ success: true, item: created });
-    }
-
-    if (action === "toggle_style") {
-      const updated = await updateCustomizationStyle(id, { active: Boolean(active) });
-      return NextResponse.json({ success: true, item: updated });
+    if ("action" in payload) {
+      if (payload.action === "toggle_topping") {
+        const updated = await updateCustomizationTopping(payload.id, { active: payload.active });
+        return NextResponse.json({ success: true, item: updated });
+      }
+      if (payload.action === "update_topping") {
+        const updated = await updateCustomizationTopping(payload.id, payload.updates);
+        return NextResponse.json({ success: true, item: updated });
+      }
+      if (payload.action === "create_topping") {
+        const created = await createCustomizationTopping(payload.data);
+        return NextResponse.json({ success: true, item: created });
+      }
+      if (payload.action === "toggle_flavour") {
+        const updated = await updateCustomizationFlavour(payload.id, { active: payload.active });
+        return NextResponse.json({ success: true, item: updated });
+      }
+      if (payload.action === "update_flavour") {
+        const updated = await updateCustomizationFlavour(payload.id, payload.updates);
+        return NextResponse.json({ success: true, item: updated });
+      }
+      if (payload.action === "create_flavour") {
+        const created = await createCustomizationFlavour(payload.data);
+        return NextResponse.json({ success: true, item: created });
+      }
+      if (payload.action === "toggle_style") {
+        const updated = await updateCustomizationStyle(payload.id, { active: payload.active });
+        return NextResponse.json({ success: true, item: updated });
+      }
     }
 
     // 2. Type-based mutations (REST style)
-    if (type === "flavour") {
-      const created = await createCustomizationFlavour(data);
-      return NextResponse.json({ success: true, item: created });
-    }
-
-    if (type === "topping") {
-      const created = await createCustomizationTopping(data);
-      return NextResponse.json({ success: true, item: created });
+    if ("type" in payload) {
+      if (payload.type === "flavour") {
+        const created = await createCustomizationFlavour(payload.data);
+        return NextResponse.json({ success: true, item: created });
+      }
+      if (payload.type === "topping") {
+        const created = await createCustomizationTopping(payload.data);
+        return NextResponse.json({ success: true, item: created });
+      }
     }
 
     return NextResponse.json({ error: "Invalid type or action specified" }, { status: 400 });
   } catch (err) {
     console.error("[Admin Customization POST]", err);
-    return NextResponse.json({ error: err instanceof Error ? err.message : "Failed to process request" }, { status: 500 });
+    return NextResponse.json({ error: "Failed to process request" }, { status: 500 });
   }
 }
 
@@ -105,12 +119,20 @@ export async function PUT(req: NextRequest) {
   }
 
   try {
-    const body = await req.json();
-    const { type, id, updates } = body;
-
-    if (!id) {
-      return NextResponse.json({ error: "Missing ID" }, { status: 400 });
+    const bodyResult = await readBoundedJson(req);
+    if (!bodyResult.ok) {
+      return NextResponse.json({ error: bodyResult.error }, { status: bodyResult.status });
     }
+
+    const parsed = CustomizationPutSchema.safeParse(bodyResult.data);
+    if (!parsed.success) {
+      return NextResponse.json(
+        { error: "Validation failed", errors: parsed.error.format() },
+        { status: 400 }
+      );
+    }
+
+    const { type, id, updates } = parsed.data;
 
     if (type === "flavour") {
       const updated = await updateCustomizationFlavour(id, updates);
@@ -130,6 +152,6 @@ export async function PUT(req: NextRequest) {
     return NextResponse.json({ error: "Invalid type specified" }, { status: 400 });
   } catch (err) {
     console.error("[Admin Customization PUT]", err);
-    return NextResponse.json({ error: err instanceof Error ? err.message : "Failed to update item" }, { status: 500 });
+    return NextResponse.json({ error: "Failed to update item" }, { status: 500 });
   }
 }

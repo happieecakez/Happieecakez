@@ -58,8 +58,6 @@ const DEFAULT_STATE: CustomizationState = {
   occasion: "",
   preferredDate: "",
   specialInstructions: "",
-  previewMode: "layered",
-  previewStatus: "idle",
 };
 
 export const CustomBrownieBuilder: React.FC<CustomBrownieBuilderProps> = ({
@@ -199,70 +197,6 @@ export const CustomBrownieBuilder: React.FC<CustomBrownieBuilderProps> = ({
           : "",
       quantity: newStyle?.minQuantity ?? 6,
     }));
-  };
-
-  // Enhanced visual preview request handler
-  const handleRequestEnhancedPreview = async () => {
-    trackClientEvent("customizer_preview_requested", {
-      metadata: {
-        styleId: state.styleId,
-        flavourId: state.flavourId,
-        toppingsCount: state.selectedToppings?.length || 0,
-      },
-    });
-    setState((p) => ({ ...p, previewStatus: "generating" }));
-    try {
-      const res = await fetch("/api/customize/generate-preview", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          styleId: state.styleId,
-          styleName: currentStyle?.name,
-          shape: currentStyle?.name,
-          flavourId: state.flavourId,
-          flavourName: currentFlavour?.isCustom ? state.customFlavourText : currentFlavour?.name,
-          customFlavourText: state.customFlavourText,
-          weightId: state.weightId,
-          size: currentWeight?.label || "500g",
-          selectedToppings: state.selectedToppings,
-          selectedExtras: state.selectedExtras,
-          decorations: selectedAddOnObjects.map((a) => a.name),
-          personalisationText: state.personalisationText,
-          isEggless: state.isEggless,
-          theme: state.occasion || currentOccasion?.name,
-          occasion: state.occasion || currentOccasion?.name,
-        }),
-      });
-
-      if (res.ok) {
-        const data = await res.json();
-        const url = data.previewImageUrl || data.previewUrl;
-        if (url) {
-          trackClientEvent("customizer_preview_success", {
-            metadata: {
-              cached: Boolean(data.cached),
-              previewUrl: url,
-            },
-          });
-          setState((p) => ({
-            ...p,
-            previewImageUrl: url,
-            previewStatus: "success",
-            previewMode: "enhanced",
-          }));
-          return;
-        }
-      }
-      trackClientEvent("customizer_preview_failed", {
-        metadata: { reason: "non-200 or missing previewUrl" },
-      });
-      setState((p) => ({ ...p, previewStatus: "fallback" }));
-    } catch {
-      trackClientEvent("customizer_preview_failed", {
-        metadata: { reason: "network_error" },
-      });
-      setState((p) => ({ ...p, previewStatus: "fallback" }));
-    }
   };
 
   // Step validation rules (7-step journey)
@@ -572,9 +506,6 @@ export const CustomBrownieBuilder: React.FC<CustomBrownieBuilderProps> = ({
                   occasionOption={currentOccasion}
                   preferredDate={state.preferredDate}
                   specialInstructions={state.specialInstructions}
-                  previewImageUrl={state.previewImageUrl}
-                  previewStatus={state.previewStatus}
-                  onRequestEnhancedPreview={handleRequestEnhancedPreview}
                   onSendEnquiry={handleSendEnquiry}
                 />
               )}
@@ -609,9 +540,6 @@ export const CustomBrownieBuilder: React.FC<CustomBrownieBuilderProps> = ({
             occasionOption={currentOccasion}
             preferredDate={state.preferredDate}
             specialInstructions={state.specialInstructions}
-            previewImageUrl={state.previewImageUrl}
-            previewStatus={state.previewStatus}
-            onRequestEnhancedPreview={handleRequestEnhancedPreview}
             onSendWhatsAppEnquiry={handleSendEnquiry}
             showVisualPreview={currentStep < 7}
           />

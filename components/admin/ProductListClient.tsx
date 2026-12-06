@@ -4,6 +4,7 @@ import React, { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Product, Category } from "@/types/product";
+import { SelectDropdown } from "@/components/ui/SelectDropdown";
 import {
   Search,
   Plus,
@@ -169,32 +170,32 @@ export default function ProductListClient({
 
           <div className="flex flex-wrap items-center gap-2">
             {/* Category Filter */}
-            <select
+            <SelectDropdown
               value={selectedCategory}
-              onChange={(e) => setSelectedCategory(e.target.value)}
-              className="bg-parchment-light border border-cocoa-900/15 rounded-xl px-3 py-2 text-xs text-cocoa-950 focus:outline-none focus:ring-2 focus:ring-cocoa-700 transition-all"
-            >
-              <option value="all">All Collections</option>
-              {categories.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.name}
-                </option>
-              ))}
-            </select>
+              onChange={setSelectedCategory}
+              variant="compact"
+              ariaLabel="Filter by collection"
+              options={[
+                { value: "all", label: "All Collections" },
+                ...categories.map((c) => ({ value: c.id, label: c.name })),
+              ]}
+            />
 
             {/* Status Filter */}
-            <select
+            <SelectDropdown
               value={statusFilter}
-              onChange={(e) =>
-                setStatusFilter(e.target.value as "all" | "active" | "inactive" | "featured")
+              onChange={(val) =>
+                setStatusFilter(val as "all" | "active" | "inactive" | "featured")
               }
-              className="bg-parchment-light border border-cocoa-900/15 rounded-xl px-3 py-2 text-xs text-cocoa-950 focus:outline-none focus:ring-2 focus:ring-cocoa-700 transition-all"
-            >
-              <option value="all">All Statuses</option>
-              <option value="active">Active Only</option>
-              <option value="inactive">Inactive Only</option>
-              <option value="featured">Featured Only</option>
-            </select>
+              variant="compact"
+              ariaLabel="Filter by status"
+              options={[
+                { value: "all", label: "All Statuses" },
+                { value: "active", label: "Active Only" },
+                { value: "inactive", label: "Inactive Only" },
+                { value: "featured", label: "Featured Only" },
+              ]}
+            />
 
             {/* Add Brownie */}
             <Link

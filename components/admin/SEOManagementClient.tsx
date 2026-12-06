@@ -2,6 +2,7 @@
 
 import React, { useState } from "react";
 import { SiteSettings } from "@/types/settings";
+import { SelectDropdown } from "@/components/ui/SelectDropdown";
 import {
   Globe,
   Save,
@@ -488,14 +489,20 @@ export default function SEOManagementClient({ initialSettings }: SEOManagementCl
               <label className="block text-xs font-semibold uppercase tracking-wider text-cocoa-900 mb-1.5">
                 Twitter / X Card Format
               </label>
-              <select
+              <SelectDropdown
                 value={twitterCard}
-                onChange={(e) => setTwitterCard(e.target.value as "summary" | "summary_large_image")}
-                className="w-full bg-parchment-light border border-cocoa-900/15 rounded-xl px-4 py-2.5 text-sm text-cocoa-950 focus:outline-none focus:ring-2 focus:ring-cocoa-700"
-              >
-                <option value="summary_large_image">Summary Large Image (Recommended for Bakery Photography)</option>
-                <option value="summary">Small Summary Card</option>
-              </select>
+                onChange={(val) => setTwitterCard(val as "summary" | "summary_large_image")}
+                variant="field"
+                ariaLabel="Twitter / X Card Format"
+                className="text-sm px-4"
+                options={[
+                  {
+                    value: "summary_large_image",
+                    label: "Summary Large Image (Recommended for Bakery Photography)",
+                  },
+                  { value: "summary", label: "Small Summary Card" },
+                ]}
+              />
             </div>
 
             {/* Global Robots Toggles */}

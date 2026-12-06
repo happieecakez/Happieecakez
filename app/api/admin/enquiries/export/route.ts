@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { isAdminAuthenticated } from "@/lib/admin/auth";
-import { getAdminEnquiries } from "@/lib/data/adminStore";
+import { withAdminNoStore } from "@/lib/admin/headers";
+import * as adminStore from "@/lib/data/adminStore";
 import { Enquiry } from "@/types/enquiry";
 import { recordAuditLog } from "@/lib/security/auditLog";
 import { getClientIp } from "@/lib/security/rateLimit";
@@ -26,7 +27,7 @@ function sanitizeCsvCell(val: unknown): string {
 export async function GET(req: NextRequest) {
   const isAuthed = await isAdminAuthenticated();
   if (!isAuthed) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    return withAdminNoStore(NextResponse.json({ error: "Unauthorized" }, { status: 401 }));
   }
 
   const clientIp = getClientIp(req);
@@ -36,10 +37,7 @@ export async function GET(req: NextRequest) {
   const searchQuery = (searchParams.get("search") || "").toLowerCase().trim();
 
   try {
-    const allEnquiries = await getAdminEnquiries();
-
-    // Apply active filters
-    const filtered = allEnquiries.filter((item: Enquiry) => {
+    const matchesFilters = (item: Enquiry): boolean => {
       const matchesStatus = statusFilter === "all" || item.status === statusFilter;
       const matchesType = typeFilter === "all" || item.enquiry_type === typeFilter;
       const matchesSearch =
@@ -50,43 +48,10 @@ export async function GET(req: NextRequest) {
         (item.message && item.message.toLowerCase().includes(searchQuery)) ||
         (item.product_name && item.product_name.toLowerCase().includes(searchQuery));
 
-      return matchesStatus && matchesType && matchesSearch;
-    });
+      return Boolean(matchesStatus && matchesType && matchesSearch);
+    };
 
-    // Record security audit log for export
-    await recordAuditLog({
-      action: "enquiries_csv_exported",
-      resourceType: "enquiries",
-      details: {
-        exportedCount: filtered.length,
-        statusFilter,
-        typeFilter,
-        searchQuery: searchQuery ? "[FILTERED]" : "none",
-      },
-      actor: "admin",
-      ip: clientIp,
-    });
-
-    // Generate CSV Header & Rows
-    const headers = [
-      "Enquiry ID",
-      "Created At",
-      "Customer Name",
-      "Phone",
-      "Email",
-      "Enquiry Type",
-      "Product Name",
-      "Customization Details",
-      "Preferred Date",
-      "Message",
-      "Status",
-      "Source Page",
-      "UTM Source",
-      "UTM Medium",
-      "UTM Campaign",
-    ];
-
-    const rows = filtered.map((e) => {
+    const formatRow = (e: Enquiry): string => {
       let customDetails = "";
       if (e.customization_data) {
         try {
@@ -114,25 +79,149 @@ export async function GET(req: NextRequest) {
         sanitizeCsvCell(e.utm_medium || ""),
         sanitizeCsvCell(e.utm_campaign || ""),
       ].join(",");
+    };
+
+    // Generate CSV Header & Rows
+    const headers = [
+      "Enquiry ID",
+      "Created At",
+      "Customer Name",
+      "Phone",
+      "Email",
+      "Enquiry Type",
+      "Product Name",
+      "Customization Details",
+      "Preferred Date",
+      "Message",
+      "Status",
+      "Source Page",
+      "UTM Source",
+      "UTM Medium",
+      "UTM Campaign",
+    ];
+
+    const encoder = new TextEncoder();
+    const useChunkedGenerator = typeof adminStore.getAdminEnquiriesChunked === "function";
+    const chunkIterator = useChunkedGenerator ? adminStore.getAdminEnquiriesChunked() : null;
+
+    // Fetch first chunk (or fallback list) before opening the 200 stream so initial DB errors return 500
+    const firstChunkStep = chunkIterator ? await chunkIterator.next() : null;
+    const fallbackAll = chunkIterator ? null : await adminStore.getAdminEnquiries();
+
+    let exportedCount = 0;
+    const encodeMatchingChunk = (items: Enquiry[]): Uint8Array | null => {
+      const lines: string[] = [];
+      for (const item of items) {
+        if (matchesFilters(item)) {
+          lines.push(formatRow(item));
+          exportedCount += 1;
+        }
+      }
+      if (lines.length === 0) return null;
+      return encoder.encode("\r\n" + lines.join("\r\n"));
+    };
+
+    const stream = new ReadableStream<Uint8Array>({
+      async start(controller) {
+        try {
+          controller.enqueue(encoder.encode(headers.join(",")));
+
+          if (fallbackAll) {
+            const bytes = encodeMatchingChunk(fallbackAll);
+            if (bytes) controller.enqueue(bytes);
+            await recordAuditLog({
+              action: "enquiries_csv_exported",
+              resourceType: "enquiries",
+              details: {
+                exportedCount,
+                statusFilter,
+                typeFilter,
+                searchQuery: searchQuery ? "[FILTERED]" : "none",
+              },
+              actor: "admin",
+              ip: clientIp,
+            });
+            controller.close();
+            return;
+          }
+
+          if (firstChunkStep && !firstChunkStep.done) {
+            const bytes = encodeMatchingChunk(firstChunkStep.value);
+            if (bytes) controller.enqueue(bytes);
+          } else {
+            await recordAuditLog({
+              action: "enquiries_csv_exported",
+              resourceType: "enquiries",
+              details: {
+                exportedCount,
+                statusFilter,
+                typeFilter,
+                searchQuery: searchQuery ? "[FILTERED]" : "none",
+              },
+              actor: "admin",
+              ip: clientIp,
+            });
+            controller.close();
+          }
+        } catch (err) {
+          console.error("[CSV Export API] Stream start error:", err);
+          controller.error(err);
+        }
+      },
+      async pull(controller) {
+        if (!chunkIterator) return;
+        try {
+          // Loop until a chunk produces output or the iterator finishes
+          while (true) {
+            const step = await chunkIterator.next();
+            if (step.done) {
+              await recordAuditLog({
+                action: "enquiries_csv_exported",
+                resourceType: "enquiries",
+                details: {
+                  exportedCount,
+                  statusFilter,
+                  typeFilter,
+                  searchQuery: searchQuery ? "[FILTERED]" : "none",
+                },
+                actor: "admin",
+                ip: clientIp,
+              });
+              controller.close();
+              return;
+            }
+            const bytes = encodeMatchingChunk(step.value);
+            if (bytes) {
+              controller.enqueue(bytes);
+              return;
+            }
+          }
+        } catch (err) {
+          console.error("[CSV Export API] Stream pull error:", err);
+          controller.error(err);
+        }
+      },
     });
 
-    const csvContent = [headers.join(","), ...rows].join("\r\n");
     const dateStr = new Date().toISOString().slice(0, 10);
     const filename = `happiee_cakez_enquiries_${dateStr}.csv`;
 
-    return new NextResponse(csvContent, {
-      status: 200,
-      headers: {
-        "Content-Type": "text/csv; charset=utf-8",
-        "Content-Disposition": `attachment; filename="${filename}"`,
-        "Cache-Control": "no-store, max-age=0",
-      },
-    });
+    return withAdminNoStore(
+      new NextResponse(stream, {
+        status: 200,
+        headers: {
+          "Content-Type": "text/csv; charset=utf-8",
+          "Content-Disposition": `attachment; filename="${filename}"`,
+        },
+      })
+    );
   } catch (err) {
     console.error("[CSV Export API] Error:", err);
-    return NextResponse.json(
-      { error: "Failed to export CSV" },
-      { status: 500 }
+    return withAdminNoStore(
+      NextResponse.json(
+        { error: "Failed to export CSV" },
+        { status: 500 }
+      )
     );
   }
 }

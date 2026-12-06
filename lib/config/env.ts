@@ -42,7 +42,7 @@ export function getSanitizedEnvConfig(): AppEnvConfig {
     },
     admin: {
       email: (process.env.ADMIN_EMAIL || 'admin@happiee-cakez.com').toLowerCase().trim(),
-      hasCustomPassword: Boolean(process.env.ADMIN_PASSWORD || process.env.ADMIN_SECRET_PASSCODE),
+      hasCustomPassword: Boolean(process.env.ADMIN_PASSWORD),
       hasSessionSecret: Boolean(process.env.SESSION_SECRET),
     },
     analytics: {

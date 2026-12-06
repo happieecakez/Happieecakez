@@ -2,37 +2,44 @@ import { NextRequest, NextResponse } from "next/server";
 import { normalizeIndianPhone } from "@/lib/whatsapp/service";
 import { recordPublicEnquiry } from "@/lib/data/adminStore";
 import { EnquiryInputSchema } from "@/lib/security/validation";
-import { checkRateLimit, getClientIp } from "@/lib/security/rateLimit";
+import { readBoundedJson } from "@/lib/security/schemas";
+import {
+  enforcePolicyRateLimit,
+  createRateLimitExceededResponse,
+  buildRateLimitHeaders,
+} from "@/lib/security/rateLimit";
 import { Enquiry, EnquiryType } from "@/types/enquiry";
 
 export async function POST(req: NextRequest) {
-  const clientIp = getClientIp(req);
-  const rateLimitKey = `enquiry:${clientIp}`;
-
-  // 1. Enforce Rate Limiting: 10 submissions per 10 minutes per IP
-  const rateCheck = checkRateLimit(rateLimitKey, 10, 10 * 60 * 1000);
+  // 1. Enforce Distributed Rate Limiting: 10 submissions per 10 minutes per IP
+  const rateCheck = await enforcePolicyRateLimit(req, "enquiry");
   if (!rateCheck.success) {
-    return NextResponse.json(
-      {
-        success: false,
-        message: "Too many enquiry submissions. Please wait a few moments before trying again.",
-      },
-      {
-        status: 429,
-        headers: {
-          "Retry-After": Math.ceil((rateCheck.resetTime - Date.now()) / 1000).toString(),
-          "X-RateLimit-Limit": rateCheck.limit.toString(),
-          "X-RateLimit-Remaining": "0",
-        },
-      }
+    return createRateLimitExceededResponse(
+      rateCheck,
+      "Too many enquiry submissions. Please wait a few moments before trying again."
     );
   }
 
   try {
-    const rawBody = await req.json();
+    const bodyResult = await readBoundedJson(req);
+    if (!bodyResult.ok) {
+      return NextResponse.json(
+        { success: false, error: bodyResult.error },
+        { status: bodyResult.status }
+      );
+    }
+
+    if (!bodyResult.data || typeof bodyResult.data !== "object" || Array.isArray(bodyResult.data)) {
+      return NextResponse.json(
+        { success: false, error: "Invalid enquiry submission data" },
+        { status: 400 }
+      );
+    }
+
+    const rawBody = bodyResult.data as Record<string, unknown>;
 
     // 2. Honeypot check: If the hidden bot field is filled, silently discard without error
-    if (rawBody.hp_field && rawBody.hp_field.trim() !== "") {
+    if (typeof rawBody.hp_field === "string" && rawBody.hp_field.trim() !== "") {
       return NextResponse.json({ success: true, id: "bot_ignored" });
     }
 
@@ -48,11 +55,11 @@ export async function POST(req: NextRequest) {
     // 4. Validate payload with strict Zod schema & XSS sanitization
     const parsed = EnquiryInputSchema.safeParse(rawBody);
     if (!parsed.success) {
+      const firstIssue = parsed.error.issues[0]?.message || "Invalid enquiry submission data";
       return NextResponse.json(
         {
           success: false,
-          error: "Invalid enquiry submission data",
-          errors: parsed.error.format(),
+          error: firstIssue,
         },
         {
           status: 400,
@@ -88,24 +95,26 @@ export async function POST(req: NextRequest) {
       status: "new" as const,
     };
 
-    // 5. Save to Central Store (Supabase + In-memory failsafe)
+    // 5. Save to Central Store (Supabase + dev-only in-memory failsafe)
     await recordPublicEnquiry(record);
 
     return NextResponse.json(
-      { success: true, id: generatedId },
+      { success: true, saved: true, id: generatedId },
       {
         status: 200,
-        headers: {
-          "X-RateLimit-Remaining": rateCheck.remaining.toString(),
-        },
+        headers: buildRateLimitHeaders(rateCheck),
       }
     );
   } catch (err) {
-    console.error("[Enquiries API] Unexpected error:", err);
-    // Non-blocking fallback so user can still proceed to WhatsApp
+    console.error("[Enquiries API] Failed to persist enquiry:", err instanceof Error ? err.message : "UNKNOWN");
     return NextResponse.json(
-      { success: true, fallback: true, id: crypto.randomUUID() },
-      { status: 200 }
+      {
+        success: false,
+        saved: false,
+        whatsappFallback: true,
+        error: "We could not save your enquiry right now. Please continue on WhatsApp so our team receives your request.",
+      },
+      { status: 503 }
     );
   }
 }

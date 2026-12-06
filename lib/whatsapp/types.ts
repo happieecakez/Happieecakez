@@ -14,6 +14,7 @@ export interface CustomEnquiryData {
   text?: string;
   flavour?: string;
   customFlavour?: string;
+  drizzle?: string;
   toppings?: string[];
   decorations?: string[];
   weight?: string;
@@ -25,6 +26,7 @@ export interface CustomEnquiryData {
   occasion?: string;
   preferredDate?: string;
   specialInstructions?: string;
+  estimatedPrice?: string;
   offerName?: string;
   previewImage?: string;
 }

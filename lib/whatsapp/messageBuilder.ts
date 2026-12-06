@@ -89,6 +89,23 @@ export function buildCustomizationEnquiryMessage(data: CustomEnquiryData): strin
 
   const text = data.text && data.text.trim() ? `"${data.text.trim()}"` : "None";
 
+  // Simplified atelier flow (Style, Flavour, Drizzle, Message, Price)
+  if (data.drizzle !== undefined && !data.toppings?.length && !data.decorations?.length) {
+    const lines = [
+      `Style: ${data.style.trim()}`,
+      `Flavour: ${flavour}`,
+      `Drizzle: ${data.drizzle.trim() || "None"}`,
+    ];
+    if (data.text && data.text.trim()) {
+      lines.push(`Personalised Message: "${data.text.trim()}"`);
+    }
+    if (data.estimatedPrice && data.estimatedPrice.trim()) {
+      lines.push(`Estimated Price: ${data.estimatedPrice.trim()}`);
+    }
+    const footer = "Please confirm availability and ordering details.";
+    return cleanBlocks([header, intro, lines.join("\n"), footer]);
+  }
+
   const theme = data.theme || data.occasion || "Celebration";
 
   const eggless = data.eggless !== undefined ? (data.eggless ? "Yes" : "No") : "No";

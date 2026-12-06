@@ -7,9 +7,9 @@ import { ProductCard } from "@/components/products/ProductCard";
 import { EmptyState } from "@/components/products/EmptyState";
 import OfferBanner from "@/components/offers/OfferBanner";
 import Link from "next/link";
-import { SectionHeading } from "@/components/ui/SectionHeading";
 import { WhatsAppBulkButton } from "@/components/whatsapp";
-import { Search, X, Check, ArrowUpDown, Sparkles, ArrowRight } from "lucide-react";
+import { Search, X, Check, Sparkles, ArrowRight } from "lucide-react";
+import { SelectDropdown } from "@/components/ui/SelectDropdown";
 
 interface BrowniesCatalogueClientProps {
   initialProducts: Product[];
@@ -107,21 +107,43 @@ export default function BrowniesCatalogueClient({
   };
 
   return (
-    <div className="bg-parchment-light min-h-screen">
+    <div className="bg-[#FBF9F5] min-h-screen">
       {/* Active Promotion Announcement Banner */}
       {activeOffers && activeOffers.length > 0 && (
         <OfferBanner offer={activeOffers[0]} />
       )}
 
-      <div className="py-12 md:py-20">
+      {/* Page Header & Intro Section with page-frame-background.jpg */}
+      <section
+        className="relative bg-[#FBF9F5] bg-no-repeat bg-cover bg-center py-12 md:py-16 border-b border-cocoa-900/10"
+        style={{ backgroundImage: "url('/images/backgrounds/page-frame-background.jpg')" }}
+      >
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_center,rgba(251,249,245,0.9)_45%,rgba(251,249,245,0.28)_100%)]"
+        />
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
+          <header className="text-center max-w-2xl mx-auto space-y-2">
+            <p className="font-script text-[28px] sm:text-[34px] text-[#B95C44] leading-none">
+              Freshly Baked
+            </p>
+            <div className="inline-flex items-center justify-center gap-2 text-[11px] sm:text-xs font-semibold uppercase tracking-[0.22em] text-cocoa-700">
+              <span aria-hidden="true" className="text-cocoa-400">✦</span>
+              <span>Our Collection</span>
+              <span aria-hidden="true" className="text-cocoa-400">✦</span>
+            </div>
+            <h1 className="font-serif text-3xl sm:text-4xl lg:text-[46px] text-cocoa-950 font-semibold tracking-tight">
+              Our Brownies
+            </h1>
+            <p className="font-sans text-cocoa-800/85 text-sm sm:text-base leading-relaxed">
+              Explore our range of handcrafted brownies.
+            </p>
+          </header>
+        </div>
+      </section>
+
+      <div className="py-8 md:py-12">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          {/* Header */}
-          <SectionHeading
-            eyebrow="HAPPIEE-CAKEZ"
-            title="Brownies Worth Coming Back For."
-            description="Explore handcrafted favourites, chocolate-rich classics and flavours made for every kind of craving."
-            align="center"
-          />
 
         {/* Search, Filter Bar & Controls */}
         <div className="mt-12 space-y-6">
@@ -194,53 +216,55 @@ export default function BrowniesCatalogueClient({
               </button>
 
               {/* Size / Weight Selector */}
-              <div className="relative">
-                <select
-                  value={selectedWeight}
-                  onChange={(e) => setSelectedWeight(e.target.value)}
-                  className="appearance-none bg-cream-50 border border-cocoa-900/15 rounded-full pl-3.5 pr-8 py-2 text-xs font-medium text-cocoa-900 focus:outline-none focus:ring-2 focus:ring-cocoa-700 cursor-pointer shadow-xs"
-                  aria-label="Filter by weight"
-                >
-                  <option value="all">All Sizes</option>
-                  <option value="250g">250g</option>
-                  <option value="500g">500g</option>
-                  <option value="1kg">1kg</option>
-                </select>
-                <ArrowUpDown className="w-3 h-3 text-cocoa-600 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-              </div>
+              <SelectDropdown
+                value={selectedWeight}
+                onChange={setSelectedWeight}
+                variant="pill"
+                ariaLabel="Filter by weight"
+                options={[
+                  { value: "all", label: "All Sizes" },
+                  { value: "250g", label: "250g" },
+                  { value: "500g", label: "500g" },
+                  { value: "1kg", label: "1kg" },
+                ]}
+              />
 
               {/* Sort Selector */}
-              <div className="relative">
-                <select
-                  value={sortBy}
-                  onChange={(e) => setSortBy(e.target.value as "featured" | "name-asc" | "name-desc")}
-                  className="appearance-none bg-cream-50 border border-cocoa-900/15 rounded-full pl-3.5 pr-8 py-2 text-xs font-medium text-cocoa-900 focus:outline-none focus:ring-2 focus:ring-cocoa-700 cursor-pointer shadow-xs"
-                  aria-label="Sort brownies"
-                >
-                  <option value="featured">Sort: Featured</option>
-                  <option value="name-asc">Sort: Name A–Z</option>
-                  <option value="name-desc">Sort: Name Z–A</option>
-                </select>
-                <ArrowUpDown className="w-3 h-3 text-cocoa-600 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-              </div>
+              <SelectDropdown
+                value={sortBy}
+                onChange={(val) => setSortBy(val as "featured" | "name-asc" | "name-desc")}
+                variant="pill"
+                ariaLabel="Sort brownies"
+                options={[
+                  { value: "featured", label: "Sort: Featured" },
+                  { value: "name-asc", label: "Sort: Name A–Z" },
+                  { value: "name-desc", label: "Sort: Name Z–A" },
+                ]}
+              />
 
             </div>
 
           </div>
 
-          {/* Category Tabs: Horizontal on desktop, scrollable on mobile */}
-          <div className="overflow-x-auto scrollbar-none pb-2 border-b border-cocoa-900/10">
-            <div className="flex items-center gap-2 min-w-max">
+          {/* Category Filter Capsules: Centered wrapping on tablet/desktop, single scrollable row on mobile */}
+          <div
+            role="group"
+            aria-label="Filter brownies by category"
+            className="w-full max-w-full overflow-x-auto md:overflow-visible [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden pt-1 pb-4 border-b border-[#E9DED4]/75"
+          >
+            <div className="flex flex-nowrap md:flex-wrap items-center justify-start md:justify-center gap-2.5 sm:gap-3 min-w-max md:min-w-0 px-0.5">
               {categoryTabs.map((cat) => {
                 const isActive = selectedCategory === cat.id;
                 return (
                   <button
                     key={cat.id}
+                    type="button"
+                    aria-pressed={isActive}
                     onClick={() => setSelectedCategory(cat.id)}
-                    className={`text-xs sm:text-sm font-medium px-4 py-2 rounded-full transition-all cursor-pointer select-none whitespace-nowrap ${
+                    className={`shrink-0 whitespace-nowrap rounded-full border font-sans font-medium text-xs sm:text-[13.5px] tracking-[0.01em] px-4 sm:px-5 py-2 sm:py-2.5 cursor-pointer select-none transition-colors duration-200 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#321B15]/40 focus-visible:ring-offset-2 focus-visible:ring-offset-[#FBF9F5] ${
                       isActive
-                        ? "bg-cocoa-900 text-cream-50 shadow-soft"
-                        : "bg-cream-100 text-cocoa-800 hover:bg-cream-200"
+                        ? "bg-[#321B15] text-[#FFF8F1] border-[#321B15] shadow-[0_2px_8px_rgba(50,27,21,0.14)]"
+                        : "bg-[#FFFDF9] text-[#49352D] border-[#E9DED4] hover:bg-[#F8E9DD] hover:text-[#321B15] hover:border-[#D9C6B8]"
                     }`}
                   >
                     {cat.name}
@@ -271,7 +295,7 @@ export default function BrowniesCatalogueClient({
         {/* Product Grid */}
         {filteredProducts.length > 0 ? (
           <div className="mt-8 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
-            {filteredProducts.map((product) => {
+            {filteredProducts.map((product, index) => {
               const offer = getProductOffer(product.id);
               const discountLabel = offer
                 ? offer.discountType === "percentage" && offer.discountValue
@@ -289,6 +313,7 @@ export default function BrowniesCatalogueClient({
                   product={product}
                   hasOffer={Boolean(offer)}
                   offerBadge={discountLabel}
+                  priority={index < 4}
                 />
               );
             })}

@@ -7,6 +7,8 @@ import {
   checkMediaUsage,
 } from "@/lib/data/mediaStore";
 import { recordAuditLog } from "@/lib/security/auditLog";
+import { MediaUpdateSchema, ResourceIdSchema, readBoundedJson } from "@/lib/security/schemas";
+import { sanitizeString } from "@/lib/security/validation";
 
 interface RouteParams {
   params: Promise<{ id: string }>;
@@ -35,12 +37,30 @@ export async function PUT(req: NextRequest, { params }: RouteParams) {
   }
 
   const { id } = await params;
+  const parsedId = ResourceIdSchema.safeParse(id);
+  if (!parsedId.success) {
+    return NextResponse.json({ error: "Invalid media ID" }, { status: 400 });
+  }
+
   try {
-    const body = await req.json();
-    const updated = await updateAdminMedia(id, {
-      altText: body.altText,
-      title: body.title,
-      category: body.category,
+    const bodyResult = await readBoundedJson(req);
+    if (!bodyResult.ok) {
+      return NextResponse.json({ error: bodyResult.error }, { status: bodyResult.status });
+    }
+
+    const parsed = MediaUpdateSchema.safeParse(bodyResult.data);
+    if (!parsed.success) {
+      return NextResponse.json(
+        { error: "Validation failed", errors: parsed.error.format() },
+        { status: 400 }
+      );
+    }
+
+    const data = parsed.data;
+    const updated = await updateAdminMedia(parsedId.data, {
+      altText: data.altText !== undefined ? sanitizeString(data.altText) : undefined,
+      title: data.title !== undefined ? sanitizeString(data.title) : undefined,
+      category: data.category,
     });
 
     if (!updated) {
@@ -50,8 +70,8 @@ export async function PUT(req: NextRequest, { params }: RouteParams) {
     await recordAuditLog({
       action: "media_updated",
       resourceType: "media",
-      resourceId: id,
-      details: { title: body.title, category: body.category },
+      resourceId: parsedId.data,
+      details: { title: data.title, category: data.category },
     });
 
     return NextResponse.json({ success: true, media: updated });

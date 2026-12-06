@@ -1,15 +1,18 @@
 import React from "react";
-import { getAdminEnquiries } from "@/lib/data/adminStore";
+import { getAdminEnquiriesPaginated } from "@/lib/data/adminStore";
 import EnquiryListClient from "@/components/admin/EnquiryListClient";
 
 export const revalidate = 0;
 
 export default async function AdminEnquiriesPage() {
-  const enquiries = await getAdminEnquiries();
+  const result = await getAdminEnquiriesPaginated({ page: 1, limit: 15 });
 
   return (
     <div>
-      <EnquiryListClient initialEnquiries={enquiries} />
+      <EnquiryListClient
+        initialEnquiries={result.enquiries}
+        initialPagination={result.pagination}
+      />
     </div>
   );
 }

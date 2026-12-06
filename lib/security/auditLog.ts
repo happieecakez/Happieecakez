@@ -1,4 +1,4 @@
-import { createClient } from '@supabase/supabase-js';
+import { getSupabaseServerClient } from "@/lib/supabase/server";
 
 // In-memory fallback audit store
 export interface AuditEntry {
@@ -57,12 +57,9 @@ export async function logAdminAction(params: RecordAuditLogParams): Promise<void
   }
 
   // 2. Persist to Supabase audit_logs table if configured
-  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-
-  if (supabaseUrl && serviceRoleKey) {
+  const supabase = getSupabaseServerClient();
+  if (supabase) {
     try {
-      const supabase = createClient(supabaseUrl, serviceRoleKey);
       await supabase.from('audit_logs').insert([
         {
           admin_id: entry.admin_id,

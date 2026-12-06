@@ -6,10 +6,30 @@ import { Mail, Lock, Eye, EyeOff, ArrowRight, Loader2, ShieldCheck, AlertCircle 
 import { BrandLogo } from "@/components/ui/BrandLogo";
 import Link from "next/link";
 
+function sanitizeAdminRedirect(raw: string | null): string {
+  if (!raw) return "/admin";
+  const trimmed = raw.trim();
+  if (
+    !trimmed.startsWith("/admin") ||
+    trimmed.startsWith("//") ||
+    trimmed.includes("\\") ||
+    trimmed.includes("://")
+  ) {
+    return "/admin";
+  }
+  const nextChar = trimmed.charAt(6);
+  if (nextChar && nextChar !== "/" && nextChar !== "?" && nextChar !== "#") {
+    return "/admin";
+  }
+  return trimmed;
+}
+
 function LoginFormContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const from = searchParams.get("from") || searchParams.get("redirect") || "/admin";
+  const from = sanitizeAdminRedirect(
+    searchParams.get("from") || searchParams.get("redirect")
+  );
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -62,7 +82,7 @@ function LoginFormContent() {
             htmlFor="admin-email"
             className="block text-xs font-semibold uppercase tracking-wider text-cocoa-900"
           >
-            Admin Email (Optional)
+            Admin Email
           </label>
           <div className="relative">
             <input
@@ -84,7 +104,7 @@ function LoginFormContent() {
             htmlFor="admin-password"
             className="block text-xs font-semibold uppercase tracking-wider text-cocoa-900"
           >
-            Password or Passcode
+            Password
           </label>
           <div className="relative">
             <input

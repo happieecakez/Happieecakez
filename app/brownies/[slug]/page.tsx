@@ -42,14 +42,7 @@ export async function generateMetadata({ params }: BrownieSlugPageProps): Promis
     return generateCategoryMetadata(category, settings);
   }
 
-  return {
-    title: "Brownie Not Found | Happiee-Cakez",
-    description: "The requested brownie or category could not be found.",
-    robots: {
-      index: false,
-      follow: false,
-    },
-  };
+  notFound();
 }
 
 export default async function BrownieSlugPage({ params }: BrownieSlugPageProps) {

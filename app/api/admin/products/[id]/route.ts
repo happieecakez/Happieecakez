@@ -6,6 +6,8 @@ import {
   deleteAdminProduct,
 } from "@/lib/data/adminStore";
 import { recordAuditLog } from "@/lib/security/auditLog";
+import { ProductUpdateSchema, ResourceIdSchema, readBoundedJson } from "@/lib/security/schemas";
+import { Product, ProductCategory } from "@/types/product";
 
 export async function GET(
   _req: NextRequest,
@@ -35,9 +37,34 @@ export async function PUT(
   }
 
   const { id } = await params;
+  const parsedId = ResourceIdSchema.safeParse(id);
+  if (!parsedId.success) {
+    return NextResponse.json({ error: "Invalid product ID" }, { status: 400 });
+  }
+
   try {
-    const body = await req.json();
-    const updated = await updateAdminProduct(id, body);
+    const bodyResult = await readBoundedJson(req);
+    if (!bodyResult.ok) {
+      return NextResponse.json({ error: bodyResult.error }, { status: bodyResult.status });
+    }
+
+    const parsed = ProductUpdateSchema.safeParse(bodyResult.data);
+    if (!parsed.success) {
+      return NextResponse.json(
+        { error: "Validation failed", errors: parsed.error.format() },
+        { status: 400 }
+      );
+    }
+
+    const { category: rawCategory, ...rest } = parsed.data;
+    const payload: Partial<Product> = {
+      ...rest,
+      ...(rawCategory !== undefined
+        ? { category: rawCategory as ProductCategory }
+        : {}),
+    };
+
+    const updated = await updateAdminProduct(parsedId.data, payload);
     if (!updated) {
       return NextResponse.json({ error: "Product not found" }, { status: 404 });
     }
@@ -45,14 +72,14 @@ export async function PUT(
     await recordAuditLog({
       action: "product_updated",
       resourceType: "product",
-      resourceId: id,
+      resourceId: parsedId.data,
       details: { name: updated.name, active: updated.active },
     });
 
     return NextResponse.json({ success: true, product: updated });
   } catch (err) {
     console.error("[API Admin Products PUT]", err);
-    return NextResponse.json({ error: err instanceof Error ? err.message : "Failed to update product" }, { status: 500 });
+    return NextResponse.json({ error: "Failed to update product" }, { status: 500 });
   }
 }
 
@@ -80,7 +107,7 @@ export async function DELETE(
     return NextResponse.json({ success: true, message: "Product deleted" });
   } catch (err) {
     console.error("[API Admin Products DELETE]", err);
-    return NextResponse.json({ error: err instanceof Error ? err.message : "Failed to delete product" }, { status: 500 });
+    return NextResponse.json({ error: "Failed to delete product" }, { status: 500 });
   }
 }
 

@@ -2,12 +2,24 @@ import { NextRequest, NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import {
   ADMIN_COOKIE_NAME,
+  ADMIN_SESSION_DURATION_SECONDS,
   verifyAdminCredentials,
-  getExpectedSessionToken,
+  createAdminSessionToken,
   isAdminAuthenticated,
 } from "@/lib/admin/auth";
-import { checkRateLimit, getClientIp, resetRateLimit } from "@/lib/security/rateLimit";
+import {
+  enforcePolicyRateLimit,
+  getClientIp,
+  resetRateLimit,
+  buildRateLimitHeaders,
+} from "@/lib/security/rateLimit";
 import { recordAuditLog } from "@/lib/security/auditLog";
+import {
+  AUTH_MAX_JSON_BYTES,
+  AdminLoginSchema,
+  maskEmailForLog,
+  readBoundedJson,
+} from "@/lib/security/schemas";
 
 export async function GET() {
   const authenticated = await isAdminAuthenticated();
@@ -16,11 +28,27 @@ export async function GET() {
 
 export async function POST(req: NextRequest) {
   const clientIp = getClientIp(req);
-  const rateLimitKey = `admin_auth:${clientIp}`;
+  const rateLimitKey = `rl:admin_auth:${clientIp}`;
 
-  // 1. Enforce Rate Limiting: 5 attempts per 15 minutes
-  const rateCheck = checkRateLimit(rateLimitKey, 5, 15 * 60 * 1000);
+  // 1. Enforce Distributed Rate Limiting: 5 attempts per 15 minutes
+  const rateCheck = await enforcePolicyRateLimit(req, "admin_auth");
   if (!rateCheck.success) {
+    if (rateCheck.unavailable || rateCheck.mode === "unavailable") {
+      return NextResponse.json(
+        {
+          success: false,
+          error: "Authentication rate-limit protection is temporarily unavailable. Please try again shortly.",
+          message: "Authentication rate-limit protection is temporarily unavailable. Please try again shortly.",
+        },
+        {
+          status: 503,
+          headers: {
+            "Retry-After": rateCheck.resetInSeconds.toString(),
+          },
+        }
+      );
+    }
+
     await recordAuditLog({
       action: "admin_login_rate_limited",
       resourceType: "auth",
@@ -32,33 +60,51 @@ export async function POST(req: NextRequest) {
     return NextResponse.json(
       {
         success: false,
+        error: "Too many login attempts. Please wait 15 minutes before trying again.",
         message: "Too many login attempts. Please wait 15 minutes before trying again.",
       },
       {
         status: 429,
-        headers: {
-          "Retry-After": Math.ceil((rateCheck.resetTime - Date.now()) / 1000).toString(),
-          "X-RateLimit-Limit": rateCheck.limit.toString(),
-          "X-RateLimit-Remaining": "0",
-        },
+        headers: buildRateLimitHeaders(rateCheck),
       }
     );
   }
 
   try {
-    const body = await req.json();
+    const bodyResult = await readBoundedJson(req, AUTH_MAX_JSON_BYTES);
+    if (!bodyResult.ok) {
+      return NextResponse.json(
+        { success: false, message: bodyResult.error },
+        { status: bodyResult.status }
+      );
+    }
+
+    const parsed = AdminLoginSchema.safeParse(bodyResult.data);
+    if (!parsed.success) {
+      return NextResponse.json(
+        { success: false, message: "Invalid login credentials format." },
+        {
+          status: 400,
+          headers: {
+            "X-RateLimit-Remaining": rateCheck.remaining.toString(),
+          },
+        }
+      );
+    }
+
+    const { email: emailInput, password: passwordInput } = parsed.data;
+
     const result = await verifyAdminCredentials({
-      email: body.email || null,
-      password: body.password || body.passcode || null,
-      passcode: body.passcode || null,
+      email: emailInput,
+      password: passwordInput,
     });
 
     if (!result.valid) {
       await recordAuditLog({
         action: "admin_login_failed",
         resourceType: "auth",
-        details: { attemptedEmail: body.email || "unknown", ip: clientIp },
-        actor: body.email || "unknown",
+        details: { attemptedEmail: maskEmailForLog(emailInput), ip: clientIp },
+        actor: maskEmailForLog(emailInput),
         ip: clientIp,
       });
 
@@ -76,10 +122,20 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    const token = await createAdminSessionToken(result.email);
+    if (!token) {
+      return NextResponse.json(
+        {
+          success: false,
+          message: "Authentication service is not properly configured.",
+        },
+        { status: 503 }
+      );
+    }
+
     // Reset rate limit on successful authentication
     resetRateLimit(rateLimitKey);
 
-    const token = await getExpectedSessionToken(result.email);
     const cookieStore = await cookies();
 
     cookieStore.set({
@@ -89,7 +145,7 @@ export async function POST(req: NextRequest) {
       secure: process.env.NODE_ENV === "production",
       sameSite: "lax",
       path: "/",
-      maxAge: 60 * 60 * 24 * 7, // 7 days
+      maxAge: ADMIN_SESSION_DURATION_SECONDS,
     });
 
     await recordAuditLog({

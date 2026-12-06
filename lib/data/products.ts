@@ -1,26 +1,24 @@
 import { Product, Category, ProductFilterOptions } from "@/types/product";
-import { getAdminProducts, getAdminCategories } from "./adminStore";
+import { getPublicProducts, getPublicCategories } from "./adminStore";
 
 /**
  * Public Data Repository.
- * Dynamically queries active products and categories from the centralized admin store,
- * reflecting any admin dashboard creations, updates, or deactivations in real time.
+ * Queries public-safe cached projections (active !== false only),
+ * invalidated automatically on admin CRUD mutations.
  */
 
 export async function getCategories(): Promise<Category[]> {
-  const all = await getAdminCategories();
-  return all.filter((c) => c.active !== false).sort((a, b) => a.sortOrder - b.sortOrder);
+  return getPublicCategories();
 }
 
 export async function getCategoryById(id: string): Promise<Category | null> {
-  const all = await getAdminCategories();
-  const found = all.find((c) => c.id === id && c.active !== false);
+  const all = await getPublicCategories();
+  const found = all.find((c) => c.id === id);
   return found || null;
 }
 
 export async function getProducts(filters?: ProductFilterOptions): Promise<Product[]> {
-  const allProducts = await getAdminProducts();
-  let result = allProducts.filter((p) => p.active !== false);
+  let result = [...(await getPublicProducts())];
 
   if (filters?.categoryId && filters.categoryId !== "all") {
     result = result.filter((p) => p.categoryId === filters.categoryId);
@@ -60,27 +58,27 @@ export async function getProducts(filters?: ProductFilterOptions): Promise<Produ
 }
 
 export async function getProductBySlug(slug: string): Promise<Product | null> {
-  const allProducts = await getAdminProducts();
-  const found = allProducts.find((p) => p.slug === slug && p.active !== false);
+  const allProducts = await getPublicProducts();
+  const found = allProducts.find((p) => p.slug === slug);
   return found || null;
 }
 
 export async function getFeaturedProducts(): Promise<Product[]> {
-  const allProducts = await getAdminProducts();
+  const allProducts = await getPublicProducts();
   return allProducts
-    .filter((p) => p.active !== false && p.featured === true)
+    .filter((p) => p.featured === true)
     .sort((a, b) => a.sortOrder - b.sortOrder);
 }
 
 export async function getProductsByCategory(categoryId: string): Promise<Product[]> {
-  const allProducts = await getAdminProducts();
+  const allProducts = await getPublicProducts();
   return allProducts
-    .filter((p) => p.active !== false && p.categoryId === categoryId)
+    .filter((p) => p.categoryId === categoryId)
     .sort((a, b) => a.sortOrder - b.sortOrder);
 }
 
 export async function getRelatedProducts(productId: string, limit = 4): Promise<Product[]> {
-  const allProducts = await getAdminProducts();
+  const allProducts = await getPublicProducts();
   const current = allProducts.find((p) => p.id === productId);
   if (!current) return [];
 

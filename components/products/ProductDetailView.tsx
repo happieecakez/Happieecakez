@@ -123,12 +123,11 @@ export const ProductDetailView: React.FC<ProductDetailViewProps> = ({
                   }`}
                   aria-label={`Select photo ${idx + 1}`}
                 >
-                  <Image
+                  <ProductImage
                     src={img}
                     alt={`Thumbnail ${idx + 1}`}
-                    fill
-                    sizes="80px"
-                    className="object-cover"
+                    aspectRatio="square"
+                    className="w-full h-full rounded-none"
                   />
                 </button>
               ))}

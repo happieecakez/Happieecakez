@@ -3,10 +3,10 @@
 import React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Instagram, Phone, Clock, Heart } from "lucide-react";
-import { WhatsAppButton } from "@/components/ui/WhatsAppButton";
-import { CocoaPodBotanical } from "@/components/ui/BrandFlourishes";
+import { Instagram, Phone, Mail, MapPin, MessageCircle } from "lucide-react";
 import { BrandLogo } from "@/components/ui/BrandLogo";
+import { CocoaPodBotanical } from "@/components/ui/BrandFlourishes";
+import { BUSINESS_CONFIG } from "@/config/business";
 import { siteSettings as fallbackSettings } from "@/data/settings";
 import { SiteSettings } from "@/types/settings";
 
@@ -17,127 +17,162 @@ interface FooterProps {
 export const Footer: React.FC<FooterProps> = ({ settings }) => {
   const pathname = usePathname();
   if (pathname?.startsWith("/admin")) return null;
-  const brandName = settings?.brandName || fallbackSettings.brandName;
-  const tagline = settings?.tagline || fallbackSettings.tagline;
-  const phone = settings?.phone || fallbackSettings.phone;
-  const phoneDisplay = settings?.phoneDisplay || fallbackSettings.phoneDisplay;
-  const instagramUrl = settings?.instagramUrl || fallbackSettings.instagramUrl;
-  const instagramHandle = settings?.instagramHandle || fallbackSettings.instagramHandle;
-  const operatingHours = settings?.operatingHours || fallbackSettings.operatingHours;
-  const preorderNotice = settings?.preorderNotice || fallbackSettings.preorderNotice;
+
+  const brandName = settings?.brandName || fallbackSettings.brandName || BUSINESS_CONFIG.name;
+  const phone = settings?.phone || fallbackSettings.phone || BUSINESS_CONFIG.phone;
+  const phoneDisplay = settings?.phoneDisplay || fallbackSettings.phoneDisplay || BUSINESS_CONFIG.phoneDisplay;
+  const whatsappNumber = settings?.whatsappNumber || fallbackSettings.whatsappNumber || BUSINESS_CONFIG.phoneIntl;
+  const email = settings?.email || BUSINESS_CONFIG.email;
+  const location = settings?.address || BUSINESS_CONFIG.location;
+  const instagramUrl = settings?.instagramUrl || fallbackSettings.instagramUrl || BUSINESS_CONFIG.instagramUrl;
 
   return (
-    <footer className="relative bg-cocoa-950 text-cream-100 overflow-hidden pt-16 pb-12 border-t-4 border-cocoa-900">
-      {/* Background cocoa pod watermark */}
-      <div className="absolute right-0 bottom-0 pointer-events-none opacity-10">
-        <CocoaPodBotanical className="w-80 h-96 text-cream-100" orientation="right" />
+    <footer className="relative bg-[#FFF7EF] text-[#42271F] overflow-hidden pt-12 pb-24 sm:pb-8 border-t border-[#E8D3C1]">
+      {/* Subtle decorative cocoa leaf illustration near the right edge */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none hidden lg:block absolute right-6 top-8 opacity-30 text-[#8B6A58]"
+      >
+        <CocoaPodBotanical className="w-28 h-36" orientation="right" />
       </div>
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
-        <div className="grid grid-cols-1 md:grid-cols-12 gap-10 lg:gap-12 pb-12 border-b border-cream-200/15">
-          {/* Brand Column */}
-          <div className="md:col-span-5 space-y-4">
+        {/* Four-Column Desktop Layout, Two-Column Tablet, Single-Column Mobile */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-8 lg:gap-10 pb-10">
+          {/* Column 1 — Brand */}
+          <div className="sm:col-span-2 lg:col-span-4 space-y-4">
             <div className="flex items-center gap-3">
               <BrandLogo variant="footer" asLink={true} />
-              <div className="flex flex-col">
-                <span className="font-serif text-2xl font-bold tracking-tight text-cream-50">
-                  {brandName}
-                </span>
-                <span className="text-[10px] uppercase tracking-[0.22em] text-cream-300/80 font-medium">
-                  &ldquo;{tagline}&rdquo;
-                </span>
-              </div>
+              <span className="font-serif text-xl font-bold tracking-tight text-[#4B2117]">
+                {brandName}
+              </span>
             </div>
-            <p className="text-sm text-cream-200/70 max-w-sm leading-relaxed">
-              Handmade boutique brownies, custom numbers & letters, and small-batch chocolate creations crafted for all your cherished moments.
+
+            <p className="text-sm text-[#42271F]/90 max-w-xs leading-relaxed">
+              Artisan brownies, freshly baked with premium ingredients and a whole lot of happiness. ♡
             </p>
-            <div className="pt-2">
-              <WhatsAppButton size="sm" variant="primary">
-                Enquire on WhatsApp
-              </WhatsAppButton>
-            </div>
-          </div>
 
-          {/* Quick Links Column */}
-          <div className="md:col-span-3 space-y-3">
-            <h3 className="font-serif text-lg text-cream-100 tracking-wide">
-              Navigation
-            </h3>
-            <ul className="space-y-2 text-sm text-cream-200/70">
-              <li>
-                <Link href="/" prefetch={true} className="hover:text-cream-50 transition-colors">
-                  Home
-                </Link>
-              </li>
-              <li>
-                <Link href="/brownies" prefetch={true} className="hover:text-cream-50 transition-colors">
-                  Brownies & Flavours
-                </Link>
-              </li>
-              <li>
-                <Link href="/customize" prefetch={true} className="hover:text-cream-50 transition-colors">
-                  Custom & Pre-orders
-                </Link>
-              </li>
-              <li>
-                <Link href="/about" prefetch={true} className="hover:text-cream-50 transition-colors">
-                  Our Story & Craft
-                </Link>
-              </li>
-              <li>
-                <Link href="/contact" prefetch={true} className="hover:text-cream-50 transition-colors">
-                  Contact & Timings
-                </Link>
-              </li>
-            </ul>
-          </div>
-
-          {/* Contact & Socials Column */}
-          <div className="md:col-span-4 space-y-4">
-            <h3 className="font-serif text-lg text-cream-100 tracking-wide">
-              Get in Touch
-            </h3>
-            <ul className="space-y-3 text-sm text-cream-200/80">
-              <li className="flex items-center gap-3">
-                <Phone className="w-4 h-4 text-blush-300 shrink-0" />
-                <a
-                  href={`tel:${phone}`}
-                  className="hover:text-cream-50 transition-colors"
-                >
-                  {phoneDisplay}
-                </a>
-              </li>
-              <li className="flex items-center gap-3">
-                <Instagram className="w-4 h-4 text-blush-300 shrink-0" />
+            {/* Social Media Icons */}
+            <div className="flex items-center gap-2.5 pt-1">
+              {instagramUrl && (
                 <a
                   href={instagramUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="hover:text-cream-50 transition-colors"
+                  aria-label="Follow Happiee-Cakez on Instagram"
+                  className="w-9 h-9 rounded-full border border-[#E8D3C1] bg-white/70 text-[#4B2117] hover:bg-[#4B2117] hover:text-[#FFF7EF] hover:border-[#4B2117] flex items-center justify-center transition-colors"
                 >
-                  {instagramHandle}
+                  <Instagram className="w-4 h-4" />
                 </a>
+              )}
+              <a
+                href={`https://wa.me/${whatsappNumber}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label="Chat with Happiee-Cakez on WhatsApp"
+                className="w-9 h-9 rounded-full border border-[#E8D3C1] bg-white/70 text-[#4B2117] hover:bg-[#4B2117] hover:text-[#FFF7EF] hover:border-[#4B2117] flex items-center justify-center transition-colors"
+              >
+                <MessageCircle className="w-4 h-4" />
+              </a>
+            </div>
+          </div>
+
+          {/* Column 2 — Quick Links */}
+          <div className="lg:col-span-2 lg:border-l lg:border-[#E8D3C1] lg:pl-8 space-y-3">
+            <h3 className="font-serif text-base font-semibold text-[#4B2117]">
+              Quick Links
+            </h3>
+            <ul className="space-y-2.5 text-sm text-[#42271F]">
+              <li>
+                <Link href="/" prefetch={true} className="hover:text-[#4B2117] hover:underline underline-offset-4 transition-colors">
+                  Home
+                </Link>
               </li>
-              <li className="flex items-start gap-3">
-                <Clock className="w-4 h-4 text-blush-300 shrink-0 mt-0.5" />
-                <span>{operatingHours}</span>
+              <li>
+                <Link href="/brownies" prefetch={true} className="hover:text-[#4B2117] hover:underline underline-offset-4 transition-colors">
+                  Brownies
+                </Link>
+              </li>
+              <li>
+                <Link href="/customize" prefetch={true} className="hover:text-[#4B2117] hover:underline underline-offset-4 transition-colors">
+                  Customize
+                </Link>
+              </li>
+              <li>
+                <Link href="/offers" prefetch={true} className="hover:text-[#4B2117] hover:underline underline-offset-4 transition-colors">
+                  Offers
+                </Link>
               </li>
             </ul>
-            <div className="bg-cocoa-900/60 border border-cream-200/10 rounded-lg p-3 text-xs text-cream-300/70">
-              {preorderNotice}
-            </div>
+          </div>
+
+          {/* Column 3 — Explore */}
+          <div className="lg:col-span-2 space-y-3">
+            <h3 className="font-serif text-base font-semibold text-[#4B2117]">
+              Explore
+            </h3>
+            <ul className="space-y-2.5 text-sm text-[#42271F]">
+              <li>
+                <Link href="/about" prefetch={true} className="hover:text-[#4B2117] hover:underline underline-offset-4 transition-colors">
+                  About Us
+                </Link>
+              </li>
+              <li>
+                <Link href="/contact" prefetch={true} className="hover:text-[#4B2117] hover:underline underline-offset-4 transition-colors">
+                  Contact
+                </Link>
+              </li>
+              <li>
+                <Link href="/faq" prefetch={true} className="hover:text-[#4B2117] hover:underline underline-offset-4 transition-colors">
+                  FAQs
+                </Link>
+              </li>
+            </ul>
+          </div>
+
+          {/* Column 4 — Get in Touch */}
+          <div className="sm:col-span-2 lg:col-span-4 space-y-3 lg:pr-12">
+            <h3 className="font-serif text-base font-semibold text-[#4B2117]">
+              Get in Touch
+            </h3>
+            <ul className="space-y-2.5 text-sm text-[#42271F]">
+              <li className="flex items-center gap-2.5">
+                <Phone className="w-4 h-4 text-[#4B2117] shrink-0" aria-hidden="true" />
+                <a href={`tel:${phone}`} className="hover:text-[#4B2117] hover:underline underline-offset-4 transition-colors">
+                  {phoneDisplay}
+                </a>
+              </li>
+              <li className="flex items-center gap-2.5">
+                <Mail className="w-4 h-4 text-[#4B2117] shrink-0" aria-hidden="true" />
+                <a href={`mailto:${email}`} className="hover:text-[#4B2117] hover:underline underline-offset-4 transition-colors break-all">
+                  {email}
+                </a>
+              </li>
+              <li className="flex items-start gap-2.5">
+                <MapPin className="w-4 h-4 text-[#4B2117] shrink-0 mt-0.5" aria-hidden="true" />
+                <span>{location}</span>
+              </li>
+            </ul>
           </div>
         </div>
 
-        {/* Bottom Bar */}
-        <div className="pt-8 flex flex-col sm:flex-row items-center justify-between text-xs text-cream-300/50 gap-4">
-          <p>
-            &copy; {new Date().getFullYear()} {brandName}. All rights reserved.
-          </p>
-          <p className="flex items-center gap-1.5">
-            <span>Freshly baked with pure chocolate & small-batch care</span>
-            <Heart className="w-3.5 h-3.5 text-blush-400 inline fill-blush-400/20" />
-          </p>
+        {/* Footer Bottom Bar */}
+        <div className="pt-6 border-t border-[#E8D3C1] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-xs text-[#42271F]/85 pr-16">
+          <p>&copy; {new Date().getFullYear()} {brandName}. All rights reserved.</p>
+
+          <nav aria-label="Footer Policies" className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
+            <Link href="/privacy-policy" className="hover:text-[#4B2117] hover:underline underline-offset-4 transition-colors">
+              Privacy Policy
+            </Link>
+            <span aria-hidden="true" className="text-[#E8D3C1]">|</span>
+            <Link href="/terms" className="hover:text-[#4B2117] hover:underline underline-offset-4 transition-colors">
+              Terms &amp; Conditions
+            </Link>
+            <span aria-hidden="true" className="text-[#E8D3C1]">|</span>
+            <Link href="/faq" className="hover:text-[#4B2117] hover:underline underline-offset-4 transition-colors">
+              FAQs
+            </Link>
+          </nav>
         </div>
       </div>
     </footer>

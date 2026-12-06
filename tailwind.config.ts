@@ -64,8 +64,8 @@ const config: Config = {
         },
       },
       fontFamily: {
-        serif: ["var(--font-serif)", "Georgia", "serif"],
-        sans: ["var(--font-sans)", "-apple-system", "BlinkMacSystemFont", "sans-serif"],
+        serif: ["var(--font-heading)", "var(--font-serif)", "Georgia", "serif"],
+        sans: ["var(--font-body)", "var(--font-sans)", "-apple-system", "BlinkMacSystemFont", "sans-serif"],
         script: ["var(--font-script)", "cursive"],
       },
       boxShadow: {

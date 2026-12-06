@@ -66,6 +66,27 @@ export function sanitizeJsonLd<T>(data: T): T {
 }
 
 /**
+ * Sanitizes and serializes JSON-LD for safe embedding inside <script type="application/ld+json">.
+ * Escapes HTML-sensitive characters (<, >, &, U+2028, U+2029) so embedded strings such as
+ * </script> cannot terminate the script element while remaining valid RFC 8259 JSON.
+ */
+export function serializeJsonLd(data: unknown): string | null {
+  if (!data) return null;
+  const sanitized = sanitizeJsonLd(data);
+  if (sanitized === undefined || sanitized === null) return null;
+
+  const json = JSON.stringify(sanitized);
+  if (!json) return null;
+
+  return json
+    .replace(/</g, "\\u003c")
+    .replace(/>/g, "\\u003e")
+    .replace(/&/g, "\\u0026")
+    .replace(/\u2028/g, "\\u2028")
+    .replace(/\u2029/g, "\\u2029");
+}
+
+/**
  * Truncate meta description smoothly to 140–160 characters without cutting words in half.
  */
 export function truncateMetaDescription(text: string, maxLength = 160): string {

@@ -5,6 +5,7 @@ import { Offer, CreateOfferInput } from "@/types/offer";
 import { products as initialProducts } from "@/data/products";
 import { categories as initialCategories } from "@/data/categories";
 import { getSupabaseServerClient } from "@/lib/supabase/server";
+import { logSupabaseError } from "@/lib/supabase/diagnostics";
 import { slugify, isOfferActive, getOfferStatus } from "@/lib/utils";
 export { slugify, isOfferActive, getOfferStatus };
 
@@ -70,10 +71,13 @@ if (!globalStore.__happieeOfferProducts) {
   globalStore.__happieeOfferProducts = [];
 }
 
-// Safe path revalidation helper
-async function triggerRevalidation(paths: string[]) {
+// Safe path & tag revalidation helper
+async function triggerRevalidation(paths: string[], tags: string[] = []) {
   try {
-    const { revalidatePath } = await import("next/cache");
+    const { revalidatePath, revalidateTag } = await import("next/cache");
+    for (const t of tags) {
+      revalidateTag(t);
+    }
     for (const p of paths) {
       revalidatePath(p);
     }
@@ -91,46 +95,50 @@ async function triggerRevalidation(paths: string[]) {
 export const getAdminProducts = cache(async function getAdminProducts(): Promise<Product[]> {
   const supabase = getSupabaseServerClient();
   if (supabase) {
-    const { data, error } = await supabase
-      .from("products")
-      .select("*")
-      .order("sort_order", { ascending: true });
+    try {
+      const { data, error } = await supabase
+        .from("products")
+        .select("*")
+        .order("sort_order", { ascending: true });
 
-    if (!error && data) {
-      // Query product_variants table if available
-      const variantsByProductId: Record<string, ProductVariant[]> = {};
-      try {
-        const { data: vData, error: vErr } = await supabase
-          .from("product_variants")
-          .select("*")
-          .order("sort_order", { ascending: true });
-        if (!vErr && vData && Array.isArray(vData)) {
-          for (const v of vData) {
-            const pId = String(v.product_id);
-            if (!variantsByProductId[pId]) variantsByProductId[pId] = [];
-            variantsByProductId[pId].push({
-              id: String(v.id),
-              productId: pId,
-              weight: String(v.weight),
-              price: v.price !== null && v.price !== undefined ? Number(v.price) : null,
-              priceLabel: v.price_label ? String(v.price_label) : undefined,
-              available: v.available !== undefined ? Boolean(v.available) : true,
-              sortOrder: Number(v.sort_order || 1),
-            });
+      if (!error && data) {
+        // Query product_variants table if available
+        const variantsByProductId: Record<string, ProductVariant[]> = {};
+        try {
+          const { data: vData, error: vErr } = await supabase
+            .from("product_variants")
+            .select("*")
+            .order("sort_order", { ascending: true });
+          if (!vErr && vData && Array.isArray(vData)) {
+            for (const v of vData) {
+              const pId = String(v.product_id);
+              if (!variantsByProductId[pId]) variantsByProductId[pId] = [];
+              variantsByProductId[pId].push({
+                id: String(v.id),
+                productId: pId,
+                weight: String(v.weight),
+                price: v.price !== null && v.price !== undefined ? Number(v.price) : null,
+                priceLabel: v.price_label ? String(v.price_label) : undefined,
+                available: v.available !== undefined ? Boolean(v.available) : true,
+                sortOrder: Number(v.sort_order || 1),
+              });
+            }
           }
+        } catch {
+          // Table not ready yet, will fallback to canonical
         }
-      } catch {
-        // Table not ready yet, will fallback to canonical
-      }
 
-      const mapped = data.map((row) =>
-        mapSupabaseProductToModel(row, variantsByProductId[String(row.id)])
-      );
-      globalStore.__happieeProducts = mapped;
-      return mapped;
-    }
-    if (error) {
-      console.error("[getAdminProducts] Supabase error:", error.message, error.hint);
+        const mapped = data.map((row) =>
+          mapSupabaseProductToModel(row, variantsByProductId[String(row.id)])
+        );
+        globalStore.__happieeProducts = mapped;
+        return mapped;
+      }
+      if (error) {
+        logSupabaseError("getAdminProducts", error);
+      }
+    } catch (err) {
+      logSupabaseError("getAdminProducts", err);
     }
   }
 
@@ -138,38 +146,68 @@ export const getAdminProducts = cache(async function getAdminProducts(): Promise
   return [...(globalStore.__happieeProducts || [])].sort((a, b) => a.sortOrder - b.sortOrder);
 });
 
+/**
+ * Public-safe cached projection: excludes inactive/draft products (active === false).
+ * Admin routes must continue using getAdminProducts() directly.
+ */
+async function fetchPublicProductsUncached(): Promise<Product[]> {
+  const all = await getAdminProducts();
+  return all.filter((p) => p.active !== false).sort((a, b) => a.sortOrder - b.sortOrder);
+}
+
+export const getPublicProducts = cache(async function getPublicProducts(): Promise<Product[]> {
+  try {
+    const { unstable_cache } = await import("next/cache");
+    const cached = unstable_cache(
+      async () => fetchPublicProductsUncached(),
+      ["public-products-list"],
+      { revalidate: 60, tags: ["public-products"] }
+    );
+    return await cached();
+  } catch {
+    return fetchPublicProductsUncached();
+  }
+});
+
 export const getAdminProductById = cache(async function getAdminProductById(id: string): Promise<Product | null> {
   const supabase = getSupabaseServerClient();
   if (supabase) {
-    const { data, error } = await supabase
-      .from("products")
-      .select("*")
-      .or(`id.eq.${id},slug.eq.${id}`)
-      .maybeSingle();
+    try {
+      const { data, error } = await supabase
+        .from("products")
+        .select("*")
+        .or(`id.eq.${id},slug.eq.${id}`)
+        .maybeSingle();
 
-    if (!error && data) {
-      let variants: ProductVariant[] | undefined;
-      try {
-        const { data: vData, error: vErr } = await supabase
-          .from("product_variants")
-          .select("*")
-          .eq("product_id", data.id)
-          .order("sort_order", { ascending: true });
-        if (!vErr && vData && Array.isArray(vData) && vData.length > 0) {
-          variants = vData.map((v) => ({
-            id: String(v.id),
-            productId: String(v.product_id),
-            weight: String(v.weight),
-            price: v.price !== null && v.price !== undefined ? Number(v.price) : null,
-            priceLabel: v.price_label ? String(v.price_label) : undefined,
-            available: v.available !== undefined ? Boolean(v.available) : true,
-            sortOrder: Number(v.sort_order || 1),
-          }));
+      if (!error && data) {
+        let variants: ProductVariant[] | undefined;
+        try {
+          const { data: vData, error: vErr } = await supabase
+            .from("product_variants")
+            .select("*")
+            .eq("product_id", data.id)
+            .order("sort_order", { ascending: true });
+          if (!vErr && vData && Array.isArray(vData) && vData.length > 0) {
+            variants = vData.map((v) => ({
+              id: String(v.id),
+              productId: String(v.product_id),
+              weight: String(v.weight),
+              price: v.price !== null && v.price !== undefined ? Number(v.price) : null,
+              priceLabel: v.price_label ? String(v.price_label) : undefined,
+              available: v.available !== undefined ? Boolean(v.available) : true,
+              sortOrder: Number(v.sort_order || 1),
+            }));
+          }
+        } catch {
+          // Table not ready
         }
-      } catch {
-        // Table not ready
+        return mapSupabaseProductToModel(data, variants);
       }
-      return mapSupabaseProductToModel(data, variants);
+      if (error) {
+        logSupabaseError("getAdminProductById", error);
+      }
+    } catch (err) {
+      logSupabaseError("getAdminProductById", err);
     }
   }
 
@@ -241,7 +279,7 @@ export async function createAdminProduct(data: Partial<Product>): Promise<Produc
   }
 
   globalStore.__happieeProducts = [newProduct, ...(globalStore.__happieeProducts || [])];
-  triggerRevalidation(["/brownies", `/brownies/${slug}`, "/", "/customize"]);
+  triggerRevalidation(["/brownies", `/brownies/${slug}`, "/", "/customize"], ["public-products"]);
   return newProduct;
 }
 
@@ -309,7 +347,7 @@ export async function updateAdminProduct(id: string, data: Partial<Product>): Pr
     globalStore.__happieeProducts = [updated, ...(globalStore.__happieeProducts || [])];
   }
 
-  triggerRevalidation(["/brownies", `/brownies/${updated.slug}`, "/", "/customize"]);
+  triggerRevalidation(["/brownies", `/brownies/${updated.slug}`, "/", "/customize"], ["public-products"]);
   return updated;
 }
 
@@ -324,7 +362,7 @@ export async function deleteAdminProduct(id: string): Promise<boolean> {
   }
 
   globalStore.__happieeProducts = globalStore.__happieeProducts?.filter((p) => p.id !== id);
-  triggerRevalidation(["/brownies", "/", "/customize"]);
+  triggerRevalidation(["/brownies", "/", "/customize"], ["public-products"]);
   return true;
 }
 
@@ -352,22 +390,49 @@ export async function duplicateAdminProduct(id: string): Promise<Product | null>
 export const getAdminCategories = cache(async function getAdminCategories(): Promise<Category[]> {
   const supabase = getSupabaseServerClient();
   if (supabase) {
-    const { data, error } = await supabase
-      .from("categories")
-      .select("*")
-      .order("sort_order", { ascending: true });
+    try {
+      const { data, error } = await supabase
+        .from("categories")
+        .select("*")
+        .order("sort_order", { ascending: true });
 
-    if (!error && data) {
-      const mapped = data.map(mapSupabaseCategoryToModel);
-      globalStore.__happieeCategories = mapped;
-      return mapped;
-    }
-    if (error) {
-      console.error("[getAdminCategories] Supabase error:", error.message, error.hint);
+      if (!error && data) {
+        const mapped = data.map(mapSupabaseCategoryToModel);
+        globalStore.__happieeCategories = mapped;
+        return mapped;
+      }
+      if (error) {
+        logSupabaseError("getAdminCategories", error);
+      }
+    } catch (err) {
+      logSupabaseError("getAdminCategories", err);
     }
   }
 
   return [...(globalStore.__happieeCategories || [])].sort((a, b) => a.sortOrder - b.sortOrder);
+});
+
+/**
+ * Public-safe cached projection: excludes inactive categories (active === false).
+ * Admin routes must continue using getAdminCategories() directly.
+ */
+async function fetchPublicCategoriesUncached(): Promise<Category[]> {
+  const all = await getAdminCategories();
+  return all.filter((c) => c.active !== false).sort((a, b) => a.sortOrder - b.sortOrder);
+}
+
+export const getPublicCategories = cache(async function getPublicCategories(): Promise<Category[]> {
+  try {
+    const { unstable_cache } = await import("next/cache");
+    const cached = unstable_cache(
+      async () => fetchPublicCategoriesUncached(),
+      ["public-categories-list"],
+      { revalidate: 60, tags: ["public-categories"] }
+    );
+    return await cached();
+  } catch {
+    return fetchPublicCategoriesUncached();
+  }
 });
 
 export async function createAdminCategory(data: Partial<Category>): Promise<Category> {
@@ -391,7 +456,7 @@ export async function createAdminCategory(data: Partial<Category>): Promise<Cate
   }
 
   globalStore.__happieeCategories = [...(globalStore.__happieeCategories || []), newCat];
-  triggerRevalidation(["/brownies", "/", "/customize"]);
+  triggerRevalidation(["/brownies", "/", "/customize"], ["public-categories", "public-products"]);
   return newCat;
 }
 
@@ -439,7 +504,7 @@ export async function updateAdminCategory(id: string, data: Partial<Category>): 
     globalStore.__happieeCategories = [...(globalStore.__happieeCategories || []), updated];
   }
 
-  triggerRevalidation(["/brownies", "/", "/customize"]);
+  triggerRevalidation(["/brownies", "/", "/customize"], ["public-categories", "public-products"]);
   return updated;
 }
 
@@ -471,7 +536,7 @@ export async function deleteAdminCategory(id: string): Promise<{ success: boolea
   }
 
   globalStore.__happieeCategories = globalStore.__happieeCategories?.filter((c) => c.id !== id);
-  triggerRevalidation(["/brownies", "/", "/customize"]);
+  triggerRevalidation(["/brownies", "/", "/customize"], ["public-categories", "public-products"]);
   return { success: true };
 }
 
@@ -479,37 +544,219 @@ export async function deleteAdminCategory(id: string): Promise<{ success: boolea
 // 3. ENQUIRY CRM OPERATIONS
 // ==========================================
 
+export const DEFAULT_ENQUIRIES_PAGE_SIZE = 50;
+export const MAX_ENQUIRIES_PAGE_SIZE = 100;
+export const ENQUIRIES_EXPORT_CHUNK_SIZE = 200;
+
+export interface PaginatedEnquiriesResult {
+  enquiries: Enquiry[];
+  pagination: {
+    page: number;
+    limit: number;
+    total: number;
+    totalPages: number;
+    hasMore: boolean;
+  };
+}
+
 export const getAdminEnquiries = cache(async function getAdminEnquiries(): Promise<Enquiry[]> {
   const supabase = getSupabaseServerClient();
   if (supabase) {
-    const { data, error } = await supabase
-      .from("enquiries")
-      .select("*")
-      .order("created_at", { ascending: false });
+    try {
+      const { data, error } = await supabase
+        .from("enquiries")
+        .select("*")
+        .order("created_at", { ascending: false })
+        .order("id", { ascending: false });
 
-    if (!error && data) {
-      globalStore.__happieeEnquiries = data;
-      return data;
-    }
-    if (error) {
-      console.error("[getAdminEnquiries] Supabase error:", error.message, error.hint);
+      if (!error && data) {
+        globalStore.__happieeEnquiries = data;
+        return data;
+      }
+      if (error) {
+        logSupabaseError("getAdminEnquiries", error);
+      }
+    } catch (err) {
+      logSupabaseError("getAdminEnquiries", err);
     }
   }
 
   return [...(globalStore.__happieeEnquiries || [])];
 });
 
+export async function getAdminEnquiriesBounded(maxRows: number = 5000): Promise<Enquiry[]> {
+  const safeMax = Math.max(1, Math.min(maxRows, 10_000));
+  const supabase = getSupabaseServerClient();
+  if (supabase) {
+    try {
+      const { data, error } = await supabase
+        .from("enquiries")
+        .select("*")
+        .order("created_at", { ascending: false })
+        .order("id", { ascending: false })
+        .range(0, safeMax - 1);
+
+      if (!error && data) {
+        return data;
+      }
+      if (error) {
+        logSupabaseError("getAdminEnquiriesBounded", error);
+      }
+    } catch (err) {
+      logSupabaseError("getAdminEnquiriesBounded", err);
+    }
+  }
+
+  return [...(globalStore.__happieeEnquiries || [])].slice(0, safeMax);
+}
+
+export async function getAdminEnquiriesPaginated(options?: {
+  page?: number;
+  limit?: number;
+  status?: string;
+  type?: string;
+  search?: string;
+}): Promise<PaginatedEnquiriesResult> {
+  const page = Math.max(1, options?.page || 1);
+  const limit = Math.max(1, Math.min(options?.limit || DEFAULT_ENQUIRIES_PAGE_SIZE, MAX_ENQUIRIES_PAGE_SIZE));
+  const offset = (page - 1) * limit;
+  const status = options?.status && options.status !== "all" ? options.status : undefined;
+  const type = options?.type && options.type !== "all" ? options.type : undefined;
+  const search = options?.search?.trim() || "";
+
+  const supabase = getSupabaseServerClient();
+  if (supabase) {
+    try {
+      let query = supabase
+        .from("enquiries")
+        .select("*", { count: "exact" })
+        .order("created_at", { ascending: false })
+        .order("id", { ascending: false });
+
+      if (status) query = query.eq("status", status);
+      if (type) query = query.eq("enquiry_type", type);
+      if (search) {
+        const escaped = search.replace(/[%_\\]/g, "\\$&");
+        query = query.or(
+          `customer_name.ilike.%${escaped}%,phone.ilike.%${escaped}%,email.ilike.%${escaped}%,message.ilike.%${escaped}%,product_name.ilike.%${escaped}%`
+        );
+      }
+
+      const { data, count, error } = await query.range(offset, offset + limit - 1);
+      if (!error && data) {
+        const total = typeof count === "number" ? count : offset + data.length;
+        const totalPages = Math.max(1, Math.ceil(total / limit));
+        return {
+          enquiries: data,
+          pagination: {
+            page,
+            limit,
+            total,
+            totalPages,
+            hasMore: offset + data.length < total,
+          },
+        };
+      }
+      if (error) {
+        logSupabaseError("getAdminEnquiriesPaginated", error);
+      }
+    } catch (err) {
+      logSupabaseError("getAdminEnquiriesPaginated", err);
+    }
+  }
+
+  let local = [...(globalStore.__happieeEnquiries || [])];
+  local.sort((a, b) => {
+    const timeDiff = new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
+    return timeDiff !== 0 ? timeDiff : String(b.id).localeCompare(String(a.id));
+  });
+  if (status) local = local.filter((e) => e.status === status);
+  if (type) local = local.filter((e) => e.enquiry_type === type);
+  if (search) {
+    const q = search.toLowerCase();
+    local = local.filter(
+      (e) =>
+        (e.customer_name && e.customer_name.toLowerCase().includes(q)) ||
+        (e.phone && e.phone.includes(q)) ||
+        (e.email && e.email.toLowerCase().includes(q)) ||
+        (e.message && e.message.toLowerCase().includes(q)) ||
+        (e.product_name && e.product_name.toLowerCase().includes(q))
+    );
+  }
+
+  const total = local.length;
+  const paged = local.slice(offset, offset + limit);
+  const totalPages = Math.max(1, Math.ceil(total / limit));
+  return {
+    enquiries: paged,
+    pagination: {
+      page,
+      limit,
+      total,
+      totalPages,
+      hasMore: offset + paged.length < total,
+    },
+  };
+}
+
+export async function* getAdminEnquiriesChunked(
+  chunkSize: number = ENQUIRIES_EXPORT_CHUNK_SIZE
+): AsyncGenerator<Enquiry[], void, unknown> {
+  const safeChunk = Math.max(1, Math.min(chunkSize, 500));
+  const supabase = getSupabaseServerClient();
+
+  if (supabase) {
+    let offset = 0;
+    while (true) {
+      const { data, error } = await supabase
+        .from("enquiries")
+        .select("*")
+        .order("created_at", { ascending: false })
+        .order("id", { ascending: false })
+        .range(offset, offset + safeChunk - 1);
+
+      if (error) {
+        logSupabaseError("getAdminEnquiriesChunked", error);
+        throw new Error(error.message || "Failed to fetch enquiry chunk");
+      }
+
+      if (!data || data.length === 0) {
+        break;
+      }
+
+      yield data;
+      if (data.length < safeChunk) {
+        break;
+      }
+      offset += safeChunk;
+    }
+    return;
+  }
+
+  const local = [...(globalStore.__happieeEnquiries || [])];
+  for (let offset = 0; offset < local.length; offset += safeChunk) {
+    yield local.slice(offset, offset + safeChunk);
+  }
+}
+
 export const getAdminEnquiryById = cache(async function getAdminEnquiryById(id: string): Promise<Enquiry | null> {
   const supabase = getSupabaseServerClient();
   if (supabase) {
-    const { data, error } = await supabase
-      .from("enquiries")
-      .select("*")
-      .eq("id", id)
-      .maybeSingle();
+    try {
+      const { data, error } = await supabase
+        .from("enquiries")
+        .select("*")
+        .eq("id", id)
+        .maybeSingle();
 
-    if (!error && data) {
-      return data;
+      if (!error && data) {
+        return data;
+      }
+      if (error) {
+        logSupabaseError("getAdminEnquiryById", error);
+      }
+    } catch (err) {
+      logSupabaseError("getAdminEnquiryById", err);
     }
   }
 
@@ -586,8 +833,11 @@ export async function recordPublicEnquiry(data: Partial<Enquiry>): Promise<Enqui
   if (supabase) {
     const { error } = await supabase.from("enquiries").insert(newEnquiry);
     if (error) {
-      console.error("[recordPublicEnquiry] Supabase error:", error.message, error.hint);
+      console.error("[recordPublicEnquiry] Supabase error:", error.code ?? "DB_ERROR");
+      throw new Error("Failed to persist enquiry.");
     }
+  } else if (process.env.NODE_ENV === "production") {
+    throw new Error("Enquiry database service is unavailable.");
   }
 
   globalStore.__happieeEnquiries = [newEnquiry, ...(globalStore.__happieeEnquiries || [])];
@@ -603,24 +853,28 @@ export async function recordPublicEnquiry(data: Partial<Enquiry>): Promise<Enqui
 export const getAdminOffers = cache(async function getAdminOffers(): Promise<Offer[]> {
   const supabase = getSupabaseServerClient();
   if (supabase) {
-    const { data: offersData, error: offersError } = await supabase
-      .from("offers")
-      .select("*")
-      .order("sort_order", { ascending: true });
+    try {
+      const { data: offersData, error: offersError } = await supabase
+        .from("offers")
+        .select("*")
+        .order("sort_order", { ascending: true });
 
-    if (!offersError && offersData) {
-      const { data: relations } = await supabase.from("offer_products").select("*");
-      const mapped = offersData.map((row) => {
-        const prodIds = (relations || [])
-          .filter((r: { offer_id: string; product_id: string }) => r.offer_id === row.id)
-          .map((r: { product_id: string }) => r.product_id);
-        return mapSupabaseOfferToModel(row, prodIds);
-      });
-      globalStore.__happieeOffers = mapped;
-      return mapped;
-    }
-    if (offersError) {
-      console.error("[getAdminOffers] Supabase error:", offersError.message, offersError.hint);
+      if (!offersError && offersData) {
+        const { data: relations } = await supabase.from("offer_products").select("*");
+        const mapped = offersData.map((row) => {
+          const prodIds = (relations || [])
+            .filter((r: { offer_id: string; product_id: string }) => r.offer_id === row.id)
+            .map((r: { product_id: string }) => r.product_id);
+          return mapSupabaseOfferToModel(row, prodIds);
+        });
+        globalStore.__happieeOffers = mapped;
+        return mapped;
+      }
+      if (offersError) {
+        logSupabaseError("getAdminOffers", offersError);
+      }
+    } catch (err) {
+      logSupabaseError("getAdminOffers", err);
     }
   }
 
@@ -677,21 +931,26 @@ export async function createAdminOffer(data: CreateOfferInput): Promise<Offer> {
 
   const supabase = getSupabaseServerClient();
   if (supabase) {
-    const { error } = await supabase.from("offers").insert(mapModelToSupabaseOffer(newOffer));
-    if (error) {
-      console.error("[createAdminOffer] Supabase error:", error.message, error.hint);
-      throw new Error(`Failed to create offer in database: ${error.message}`);
-    }
-
-    if (!newOffer.appliesToAll && newOffer.applicableProductIds && newOffer.applicableProductIds.length > 0) {
-      const rows = newOffer.applicableProductIds.map((pId) => ({
-        offer_id: newOffer.id,
-        product_id: pId,
-      }));
-      const { error: relError } = await supabase.from("offer_products").insert(rows);
-      if (relError) {
-        console.error("[createAdminOffer] offer_products error:", relError.message);
+    try {
+      const { error } = await supabase.from("offers").insert(mapModelToSupabaseOffer(newOffer));
+      if (error) {
+        logSupabaseError("createAdminOffer", error);
+        throw new Error(`Failed to create offer in database: ${error.message}`);
       }
+
+      if (!newOffer.appliesToAll && newOffer.applicableProductIds && newOffer.applicableProductIds.length > 0) {
+        const rows = newOffer.applicableProductIds.map((pId) => ({
+          offer_id: newOffer.id,
+          product_id: pId,
+        }));
+        const { error: relError } = await supabase.from("offer_products").insert(rows);
+        if (relError) {
+          logSupabaseError("createAdminOffer:offer_products", relError);
+        }
+      }
+    } catch (err) {
+      logSupabaseError("createAdminOffer", err);
+      throw err;
     }
   }
 
@@ -707,7 +966,7 @@ export async function createAdminOffer(data: CreateOfferInput): Promise<Offer> {
     ];
   }
 
-  triggerRevalidation(["/offers", `/offers/${slug}`, "/"]);
+  triggerRevalidation(["/offers", `/offers/${slug}`, "/"], ["public-offers"]);
   return newOffer;
 }
 
@@ -746,21 +1005,26 @@ export async function updateAdminOffer(
   }
 
   if (supabase) {
-    const { error: updateErr } = await supabase.from("offers").update(mapModelToSupabaseOffer(updated)).eq("id", id);
-    if (updateErr) {
-      console.error("[updateAdminOffer] Supabase error:", updateErr.message, updateErr.hint);
-      throw new Error(`Failed to update offer in database: ${updateErr.message}`);
-    }
-
-    if (data.applicableProductIds !== undefined) {
-      await supabase.from("offer_products").delete().eq("offer_id", id);
-      if (!updated.appliesToAll && updated.applicableProductIds && updated.applicableProductIds.length > 0) {
-        const rows = updated.applicableProductIds.map((pId) => ({
-          offer_id: id,
-          product_id: pId,
-        }));
-        await supabase.from("offer_products").insert(rows);
+    try {
+      const { error: updateErr } = await supabase.from("offers").update(mapModelToSupabaseOffer(updated)).eq("id", id);
+      if (updateErr) {
+        logSupabaseError("updateAdminOffer", updateErr);
+        throw new Error(`Failed to update offer in database: ${updateErr.message}`);
       }
+
+      if (data.applicableProductIds !== undefined) {
+        await supabase.from("offer_products").delete().eq("offer_id", id);
+        if (!updated.appliesToAll && updated.applicableProductIds && updated.applicableProductIds.length > 0) {
+          const rows = updated.applicableProductIds.map((pId) => ({
+            offer_id: id,
+            product_id: pId,
+          }));
+          await supabase.from("offer_products").insert(rows);
+        }
+      }
+    } catch (err) {
+      logSupabaseError("updateAdminOffer", err);
+      throw err;
     }
   }
 
@@ -771,18 +1035,23 @@ export async function updateAdminOffer(
     globalStore.__happieeOffers = [updated, ...(globalStore.__happieeOffers || [])];
   }
 
-  triggerRevalidation(["/offers", `/offers/${updated.slug}`, "/"]);
+  triggerRevalidation(["/offers", `/offers/${updated.slug}`, "/"], ["public-offers"]);
   return updated;
 }
 
 export async function deleteAdminOffer(id: string): Promise<boolean> {
   const supabase = getSupabaseServerClient();
   if (supabase) {
-    await supabase.from("offer_products").delete().eq("offer_id", id);
-    const { error } = await supabase.from("offers").delete().eq("id", id);
-    if (error) {
-      console.error("[deleteAdminOffer] Supabase error:", error.message, error.hint);
-      throw new Error(`Failed to delete offer from database: ${error.message}`);
+    try {
+      await supabase.from("offer_products").delete().eq("offer_id", id);
+      const { error } = await supabase.from("offers").delete().eq("id", id);
+      if (error) {
+        logSupabaseError("deleteAdminOffer", error);
+        throw new Error(`Failed to delete offer from database: ${error.message}`);
+      }
+    } catch (err) {
+      logSupabaseError("deleteAdminOffer", err);
+      throw err;
     }
   }
 
@@ -791,7 +1060,7 @@ export async function deleteAdminOffer(id: string): Promise<boolean> {
     (r) => r.offerId !== id
   );
 
-  triggerRevalidation(["/offers", "/"]);
+  triggerRevalidation(["/offers", "/"], ["public-offers"]);
   return true;
 }
 
@@ -809,9 +1078,29 @@ export async function duplicateAdminOffer(id: string): Promise<Offer | null> {
   });
 }
 
+// Public-safe cached non-draft offers (active !== false); isOfferActive() still runs on every read
+async function fetchPublicOffersUncached(): Promise<Offer[]> {
+  const offers = await getAdminOffers();
+  return offers.filter((o) => o.active !== false).sort((a, b) => a.sortOrder - b.sortOrder);
+}
+
+async function getCachedNonDraftOffers(): Promise<Offer[]> {
+  try {
+    const { unstable_cache } = await import("next/cache");
+    const cached = unstable_cache(
+      async () => fetchPublicOffersUncached(),
+      ["public-offers-list"],
+      { revalidate: 60, tags: ["public-offers"] }
+    );
+    return await cached();
+  } catch {
+    return fetchPublicOffersUncached();
+  }
+}
+
 // Public Offer Queries
 export const getActiveOffers = cache(async function getActiveOffers(): Promise<Offer[]> {
-  const offers = await getAdminOffers();
+  const offers = await getCachedNonDraftOffers();
   return offers.filter((o) => isOfferActive(o)).sort((a, b) => a.sortOrder - b.sortOrder);
 });
 
@@ -822,7 +1111,7 @@ export async function getFeaturedOffer(): Promise<Offer | null> {
 }
 
 export async function getOfferBySlug(slug: string): Promise<Offer | null> {
-  const offers = await getAdminOffers();
+  const offers = await getCachedNonDraftOffers();
   const found = offers.find((o) => o.slug === slug);
   return found || null;
 }

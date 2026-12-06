@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { isAdminAuthenticated } from "@/lib/admin/auth";
-import { getAdminMedia, createAdminMedia } from "@/lib/data/mediaStore";
+import * as mediaStore from "@/lib/data/mediaStore";
+import { createAdminMedia } from "@/lib/data/mediaStore";
 import { getSupabaseServerClient } from "@/lib/supabase/server";
 import { MediaCategory } from "@/types/media";
 import {
@@ -10,6 +11,15 @@ import {
 } from "@/lib/security/storage";
 import { recordAuditLog } from "@/lib/security/auditLog";
 import { sanitizeString } from "@/lib/security/validation";
+import {
+  MediaCategorySchema,
+  MediaUrlSchema,
+  MEDIA_URL_MAX_JSON_BYTES,
+  parsePaginationParams,
+  readBoundedJson,
+} from "@/lib/security/schemas";
+
+const MAX_MULTIPART_ENVELOPE_BYTES = 6 * 1024 * 1024; // 6 MB for 5 MB file + form fields
 
 export async function GET(req: NextRequest) {
   const isAuth = await isAdminAuthenticated();
@@ -18,12 +28,49 @@ export async function GET(req: NextRequest) {
   }
 
   const { searchParams } = new URL(req.url);
+  const parsedPage = parsePaginationParams(
+    searchParams,
+    mediaStore.DEFAULT_MEDIA_PAGE_SIZE ?? 50,
+    mediaStore.MAX_MEDIA_PAGE_SIZE ?? 100
+  );
+  if (!parsedPage.ok) {
+    return NextResponse.json({ error: parsedPage.error }, { status: 400 });
+  }
+
   const category = searchParams.get("category") || undefined;
   const query = searchParams.get("q") || searchParams.get("search") || undefined;
   const sortBy = (searchParams.get("sortBy") as "newest" | "oldest" | "name" | "size") || undefined;
 
-  const media = await getAdminMedia({ category, query, sortBy });
-  return NextResponse.json({ success: true, items: media, media });
+  if (typeof mediaStore.getAdminMediaPaginated === "function") {
+    const result = await mediaStore.getAdminMediaPaginated({
+      category,
+      query,
+      sortBy,
+      page: parsedPage.data.page,
+      limit: parsedPage.data.limit,
+    });
+    return NextResponse.json({
+      success: true,
+      items: result.items,
+      media: result.items,
+      pagination: result.pagination,
+    });
+  }
+
+  const allMedia = await mediaStore.getAdminMedia({ category, query, sortBy });
+  const paged = allMedia.slice(parsedPage.data.offset, parsedPage.data.offset + parsedPage.data.limit);
+  return NextResponse.json({
+    success: true,
+    items: paged,
+    media: paged,
+    pagination: {
+      page: parsedPage.data.page,
+      limit: parsedPage.data.limit,
+      total: allMedia.length,
+      totalPages: Math.max(1, Math.ceil(allMedia.length / parsedPage.data.limit)),
+      hasMore: parsedPage.data.offset + paged.length < allMedia.length,
+    },
+  });
 }
 
 export async function POST(req: NextRequest) {
@@ -37,9 +84,28 @@ export async function POST(req: NextRequest) {
 
     // 1. Multipart Form-Data (Direct File Upload)
     if (contentType.includes("multipart/form-data")) {
+      const contentLength = req.headers.get("content-length");
+      if (contentLength) {
+        const parsedLength = Number(contentLength);
+        if (Number.isFinite(parsedLength) && parsedLength > MAX_MULTIPART_ENVELOPE_BYTES) {
+          return NextResponse.json(
+            { success: false, message: "Upload payload exceeds maximum allowed size." },
+            { status: 413 }
+          );
+        }
+      }
+
       const formData = await req.formData();
       const file = formData.get("file") as File | null;
-      const category = (formData.get("category") as MediaCategory) || "general";
+      const rawCategory = (formData.get("category") as string | null) || "general";
+      const parsedCategory = MediaCategorySchema.safeParse(rawCategory.trim());
+      if (!parsedCategory.success) {
+        return NextResponse.json(
+          { success: false, message: "Invalid media category." },
+          { status: 400 }
+        );
+      }
+      const category: MediaCategory = parsedCategory.data;
       const altText = sanitizeString((formData.get("altText") as string) || "");
       const title = sanitizeString((formData.get("title") as string) || "");
 
@@ -97,14 +163,25 @@ export async function POST(req: NextRequest) {
             if (publicData?.publicUrl) {
               publicUrl = publicData.publicUrl;
             }
+          } else {
+            console.error("[API Admin Media POST] Storage upload error:", uploadError.message);
           }
         } catch {
-          // Fall through to Base64 data URL fallback
+          console.error("[API Admin Media POST] Storage upload failed unexpectedly.");
         }
       }
 
-      // Fallback: Base64 Data URL
+      // In production, never persist Base64 data URIs in PostgreSQL when storage fails
       if (!publicUrl) {
+        if (process.env.NODE_ENV === "production") {
+          return NextResponse.json(
+            {
+              success: false,
+              message: "Media storage service is temporarily unavailable. Please try again later.",
+            },
+            { status: 503 }
+          );
+        }
         publicUrl = `data:${validation.detectedMime};base64,${buffer.toString("base64")}`;
       }
 
@@ -133,30 +210,31 @@ export async function POST(req: NextRequest) {
     }
 
     // 2. JSON Body (Add by URL)
-    const body = await req.json();
-    const { url, fileName, category, altText, title } = body;
-
-    if (!url || !fileName) {
+    const bodyResult = await readBoundedJson(req, MEDIA_URL_MAX_JSON_BYTES);
+    if (!bodyResult.ok) {
       return NextResponse.json(
-        { success: false, message: "Both url and fileName are required." },
+        { success: false, message: bodyResult.error },
+        { status: bodyResult.status }
+      );
+    }
+
+    const parsedUrlPayload = MediaUrlSchema.safeParse(bodyResult.data);
+    if (!parsedUrlPayload.success) {
+      const firstIssue = parsedUrlPayload.error.issues[0]?.message || "Invalid image URL payload.";
+      return NextResponse.json(
+        { success: false, message: firstIssue },
         { status: 400 }
       );
     }
 
-    const cleanUrl = String(url).trim();
-    if (!cleanUrl.startsWith("http://") && !cleanUrl.startsWith("https://") && !cleanUrl.startsWith("data:image/")) {
-      return NextResponse.json(
-        { success: false, message: "Invalid image URL format." },
-        { status: 400 }
-      );
-    }
+    const { url: cleanUrl, fileName, category, altText, title } = parsedUrlPayload.data;
 
     const newMedia = await createAdminMedia({
-      fileName: sanitizeString(String(fileName)),
+      fileName: sanitizeString(fileName),
       publicUrl: cleanUrl,
-      category: category || "other",
-      altText: sanitizeString(String(altText || "")),
-      title: sanitizeString(String(title || "")),
+      category,
+      altText: sanitizeString(altText),
+      title: sanitizeString(title),
     });
 
     await recordAuditLog({

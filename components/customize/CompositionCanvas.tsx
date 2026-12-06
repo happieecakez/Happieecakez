@@ -102,8 +102,8 @@ export const CompositionCanvas: React.FC<CompositionCanvasProps> = ({
                     transform: `translate(-50%, -50%) rotate(${cluster.rotation}deg) scale(${cluster.scale})`,
                     opacity: cluster.opacity,
                     filter: "drop-shadow(2px 3px 4px rgba(0,0,0,0.65))",
-                    maskImage: "radial-gradient(circle at center, black 48%, transparent 92%)",
-                    WebkitMaskImage: "radial-gradient(circle at center, black 48%, transparent 92%)",
+                    maskImage: "radial-gradient(circle at center, black 65%, transparent 98%)",
+                    WebkitMaskImage: "radial-gradient(circle at center, black 65%, transparent 98%)",
                     borderRadius: "38% 62% 60% 40% / 42% 48% 52% 58%",
                   }}
                 >
@@ -121,47 +121,68 @@ export const CompositionCanvas: React.FC<CompositionCanvasProps> = ({
         </div>
       )}
 
-      {/* 4. Artisanal Photographic Drizzle Layer (70% Dark Ganache, Salted Caramel, White Chocolate, Nutella) */}
-      {!composition.isBoxStyle && composition.drizzleImageUrl && (
-        <>
-          <svg className="absolute w-0 h-0" aria-hidden="true">
-            <defs>
-              <mask id="drizzle-ribbons-mask" maskUnits="objectBoundingBox">
-                <rect width="1" height="1" fill="black" />
-                {/* 5 natural chef squeeze-bottle ribbon strokes laced diagonally across the brownie */}
-                <path
-                  d="M 0.08,0.22 Q 0.32,0.14 0.58,0.26 T 0.94,0.30 M 0.04,0.40 Q 0.36,0.32 0.66,0.44 T 0.96,0.50 M 0.06,0.58 Q 0.38,0.50 0.68,0.62 T 0.94,0.68 M 0.10,0.76 Q 0.42,0.68 0.72,0.80 T 0.90,0.86"
-                  fill="none"
-                  stroke="white"
-                  strokeWidth="0.055"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                />
-              </mask>
-            </defs>
-          </svg>
-
-          <div
-            className={`absolute inset-0 pointer-events-none transition-opacity duration-300 animate-in fade-in ${
-              composition.drizzleType === "white-chocolate"
-                ? "mix-blend-screen opacity-90"
-                : "mix-blend-multiply opacity-95"
-            }`}
-            style={{
-              zIndex: 18,
-              maskImage: "url(#drizzle-ribbons-mask)",
-              WebkitMaskImage: "url(#drizzle-ribbons-mask)",
-            }}
-          >
-            <Image
-              src={composition.drizzleImageUrl}
-              alt="Artisanal dessert drizzle"
-              fill
-              sizes="650px"
-              className="object-cover"
+      {/* 4. Artisanal Drizzle Layer (70% Dark Ganache, Salted Caramel, White Chocolate, Nutella) */}
+      {!composition.isBoxStyle && composition.drizzleImageUrl && composition.drizzleType && composition.drizzleType !== "none" && (
+        <svg
+          viewBox="0 0 400 400"
+          className="absolute inset-0 w-full h-full pointer-events-none transition-opacity duration-300 animate-in fade-in"
+          style={{ zIndex: 18 }}
+        >
+          <defs>
+            <filter id="drizzle-shadow" x="-20%" y="-20%" width="140%" height="140%">
+              <feDropShadow dx="1" dy="3" stdDeviation="2.5" floodColor="#000" floodOpacity="0.55" />
+            </filter>
+            <linearGradient id="ganache-grad" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stopColor="#2b1107" />
+              <stop offset="45%" stopColor="#180703" />
+              <stop offset="100%" stopColor="#0f0301" />
+            </linearGradient>
+            <linearGradient id="caramel-grad" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stopColor="#d9892b" />
+              <stop offset="50%" stopColor="#b56715" />
+              <stop offset="100%" stopColor="#874305" />
+            </linearGradient>
+            <linearGradient id="white-choc-grad" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stopColor="#fffbf4" />
+              <stop offset="45%" stopColor="#f4e7d0" />
+              <stop offset="100%" stopColor="#dfceb0" />
+            </linearGradient>
+            <linearGradient id="nutella-grad" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stopColor="#4e2614" />
+              <stop offset="50%" stopColor="#36170a" />
+              <stop offset="100%" stopColor="#240c03" />
+            </linearGradient>
+          </defs>
+          <g filter="url(#drizzle-shadow)">
+            <path
+              d="M 30,85 Q 120,55 230,105 T 375,120 M 20,160 Q 140,130 260,175 T 385,200 M 25,230 Q 150,200 270,250 T 380,270 M 40,305 Q 170,270 290,320 T 365,345"
+              fill="none"
+              stroke={
+                composition.drizzleType === "caramel"
+                  ? "url(#caramel-grad)"
+                  : composition.drizzleType === "white-chocolate"
+                  ? "url(#white-choc-grad)"
+                  : composition.drizzleType === "nutella"
+                  ? "url(#nutella-grad)"
+                  : "url(#ganache-grad)"
+              }
+              strokeWidth={composition.drizzleType === "white-chocolate" ? "14" : "18"}
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              opacity={composition.drizzleType === "white-chocolate" ? 0.95 : 0.98}
             />
-          </div>
-        </>
+            {/* Fine glossy specular highlight ribbon */}
+            <path
+              d="M 35,83 Q 120,53 230,103 T 370,118 M 25,158 Q 140,128 260,173 T 380,198 M 30,228 Q 150,198 270,248 T 375,268 M 45,303 Q 170,268 290,318 T 360,343"
+              fill="none"
+              stroke="white"
+              strokeWidth="3.5"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              opacity={composition.drizzleType === "white-chocolate" ? 0.6 : 0.35}
+            />
+          </g>
+        </svg>
       )}
 
       {/* 5. Realistic Edible Bakery Lettering / Inscription Plaque */}

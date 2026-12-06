@@ -7,6 +7,7 @@ import {
   deleteAdminOffer,
 } from "@/lib/data/adminStore";
 import { recordAuditLog } from "@/lib/security/auditLog";
+import { readBoundedJson } from "@/lib/security/schemas";
 
 const UpdateOfferSchema = z
   .object({
@@ -24,7 +25,10 @@ const UpdateOfferSchema = z
     featured: z.boolean().optional(),
     sortOrder: z.number().int().min(1).optional(),
     appliesToAll: z.boolean().optional(),
-    applicableProductIds: z.array(z.string()).optional(),
+    applicableProductIds: z
+      .array(z.string().max(100, "Product ID cannot exceed 100 characters"))
+      .max(200, "Maximum 200 applicable product IDs allowed")
+      .optional(),
     seoTitle: z.string().max(200).optional().nullable(),
     seoDescription: z.string().max(500).optional().nullable(),
     ogTitle: z.string().max(200).optional().nullable(),
@@ -99,8 +103,12 @@ export async function PUT(
 
   const { id } = await params;
   try {
-    const body = await req.json();
-    const parsed = UpdateOfferSchema.safeParse(body);
+    const bodyResult = await readBoundedJson(req);
+    if (!bodyResult.ok) {
+      return NextResponse.json({ error: bodyResult.error }, { status: bodyResult.status });
+    }
+
+    const parsed = UpdateOfferSchema.safeParse(bodyResult.data);
 
     if (!parsed.success) {
       return NextResponse.json(
@@ -124,7 +132,7 @@ export async function PUT(
     return NextResponse.json({ success: true, offer: updated });
   } catch (err) {
     console.error("[API Admin Offer PUT]", err);
-    return NextResponse.json({ error: err instanceof Error ? err.message : "Failed to update offer" }, { status: 500 });
+    return NextResponse.json({ error: "Failed to update offer" }, { status: 500 });
   }
 }
 
@@ -152,6 +160,6 @@ export async function DELETE(
     return NextResponse.json({ success: true, message: "Offer deleted" });
   } catch (err) {
     console.error("[API Admin Offer DELETE]", err);
-    return NextResponse.json({ error: err instanceof Error ? err.message : "Failed to delete offer" }, { status: 500 });
+    return NextResponse.json({ error: "Failed to delete offer" }, { status: 500 });
   }
 }

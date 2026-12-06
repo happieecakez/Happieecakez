@@ -15,6 +15,7 @@ import {
 } from "@/data/customizationAssets";
 import { weightOptions, customizationAddOns } from "@/data/customization";
 import { getSupabaseServerClient } from "@/lib/supabase/server";
+import { logSupabaseError } from "@/lib/supabase/diagnostics";
 
 // Global in-memory cache for fallback when Supabase is unconfigured
 type GlobalCustomizationStore = {
@@ -51,18 +52,22 @@ export const getCustomizationStyles = cache(async function getCustomizationStyle
 export const getAdminCustomizationStyles = cache(async function getAdminCustomizationStyles(): Promise<BrownieStyle[]> {
   const supabase = getSupabaseServerClient();
   if (supabase) {
-    const { data, error } = await supabase
-      .from("customization_styles")
-      .select("*")
-      .order("sort_order", { ascending: true });
+    try {
+      const { data, error } = await supabase
+        .from("customization_styles")
+        .select("*")
+        .order("sort_order", { ascending: true });
 
-    if (!error && data && data.length > 0) {
-      const mapped = data.map(mapSupabaseStyleToModel);
-      store.__happieeStyles = mapped;
-      return mapped;
-    }
-    if (error) {
-      console.error("[getAdminCustomizationStyles] Supabase error:", error.message, error.hint);
+      if (!error && data && data.length > 0) {
+        const mapped = data.map(mapSupabaseStyleToModel);
+        store.__happieeStyles = mapped;
+        return mapped;
+      }
+      if (error) {
+        logSupabaseError("getAdminCustomizationStyles", error);
+      }
+    } catch (err) {
+      logSupabaseError("getAdminCustomizationStyles", err);
     }
   }
 
@@ -77,18 +82,22 @@ export const getCustomizationFlavours = cache(async function getCustomizationFla
 export const getAdminCustomizationFlavours = cache(async function getAdminCustomizationFlavours(): Promise<CustomizationFlavour[]> {
   const supabase = getSupabaseServerClient();
   if (supabase) {
-    const { data, error } = await supabase
-      .from("customization_flavours")
-      .select("*")
-      .order("sort_order", { ascending: true });
+    try {
+      const { data, error } = await supabase
+        .from("customization_flavours")
+        .select("*")
+        .order("sort_order", { ascending: true });
 
-    if (!error && data && data.length > 0) {
-      const mapped = data.map(mapSupabaseFlavourToModel);
-      store.__happieeFlavours = mapped;
-      return mapped;
-    }
-    if (error) {
-      console.error("[getAdminCustomizationFlavours] Supabase error:", error.message, error.hint);
+      if (!error && data && data.length > 0) {
+        const mapped = data.map(mapSupabaseFlavourToModel);
+        store.__happieeFlavours = mapped;
+        return mapped;
+      }
+      if (error) {
+        logSupabaseError("getAdminCustomizationFlavours", error);
+      }
+    } catch (err) {
+      logSupabaseError("getAdminCustomizationFlavours", err);
     }
   }
 
@@ -103,18 +112,22 @@ export const getCustomizationToppings = cache(async function getCustomizationTop
 export const getAdminCustomizationToppings = cache(async function getAdminCustomizationToppings(): Promise<CustomizationTopping[]> {
   const supabase = getSupabaseServerClient();
   if (supabase) {
-    const { data, error } = await supabase
-      .from("customization_toppings")
-      .select("*")
-      .order("sort_order", { ascending: true });
+    try {
+      const { data, error } = await supabase
+        .from("customization_toppings")
+        .select("*")
+        .order("sort_order", { ascending: true });
 
-    if (!error && data && data.length > 0) {
-      const mapped = data.map(mapSupabaseToppingToModel);
-      store.__happieeToppings = mapped;
-      return mapped;
-    }
-    if (error) {
-      console.error("[getAdminCustomizationToppings] Supabase error:", error.message, error.hint);
+      if (!error && data && data.length > 0) {
+        const mapped = data.map(mapSupabaseToppingToModel);
+        store.__happieeToppings = mapped;
+        return mapped;
+      }
+      if (error) {
+        logSupabaseError("getAdminCustomizationToppings", error);
+      }
+    } catch (err) {
+      logSupabaseError("getAdminCustomizationToppings", err);
     }
   }
 

@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect, useRef, useCallback } from "react";
+import { SelectDropdown } from "@/components/ui/SelectDropdown";
 import {
   UploadCloud,
   Search,
@@ -39,6 +40,9 @@ export default function MediaLibraryClient({ initialItems = [] }: MediaLibraryCl
   const [selectedCategory, setSelectedCategory] = useState<MediaCategory | "all">("all");
   const [searchQuery, setSearchQuery] = useState("");
   const [sortBy, setSortBy] = useState<"newest" | "oldest" | "name" | "size">("newest");
+  const [page, setPage] = useState(1);
+  const [totalPages, setTotalPages] = useState(1);
+  const [totalItems, setTotalItems] = useState(0);
 
   // Upload state
   const [isDragging, setIsDragging] = useState(false);
@@ -70,17 +74,32 @@ export default function MediaLibraryClient({ initialItems = [] }: MediaLibraryCl
       if (selectedCategory !== "all") params.set("category", selectedCategory);
       if (searchQuery.trim()) params.set("search", searchQuery.trim());
       params.set("sortBy", sortBy);
+      params.set("page", String(page));
 
       const res = await fetch(`/api/admin/media?${params.toString()}`);
       const data = await res.json();
-      if (data.success && Array.isArray(data.items)) {
+      if (res.ok && data.success && Array.isArray(data.items)) {
         setItems(data.items);
+        if (data.pagination) {
+          setTotalPages(Math.max(1, Number(data.pagination.totalPages) || 1));
+          setTotalItems(Number(data.pagination.total) || data.items.length);
+        } else {
+          setTotalPages(1);
+          setTotalItems(data.items.length);
+        }
+      } else {
+        setUploadError(data.error || data.message || "Failed to load media items.");
       }
     } catch (err) {
       console.error("Failed to load media items", err);
+      setUploadError("Failed to load media items. Please try again.");
     } finally {
       setLoading(false);
     }
+  }, [selectedCategory, searchQuery, sortBy, page]);
+
+  useEffect(() => {
+    setPage(1);
   }, [selectedCategory, searchQuery, sortBy]);
 
   useEffect(() => {
@@ -369,18 +388,20 @@ export default function MediaLibraryClient({ initialItems = [] }: MediaLibraryCl
             />
           </form>
 
-          <div className="flex items-center gap-1 text-xs text-cocoa-700">
-            <ArrowUpDown className="w-3.5 h-3.5 text-cocoa-600" />
-            <select
+          <div className="flex items-center gap-1.5 text-xs text-cocoa-700">
+            <SelectDropdown
               value={sortBy}
-              onChange={(e) => setSortBy(e.target.value as "newest" | "oldest" | "name" | "size")}
-              className="px-2.5 py-1.5 rounded-lg border border-cocoa-900/20 bg-cream-100/50 text-cocoa-950 text-xs focus:outline-none focus:border-cocoa-900 cursor-pointer"
-            >
-              <option value="newest">Newest First</option>
-              <option value="oldest">Oldest First</option>
-              <option value="name">Name (A-Z)</option>
-              <option value="size">Size (Largest)</option>
-            </select>
+              onChange={(val) => setSortBy(val as "newest" | "oldest" | "name" | "size")}
+              variant="compact"
+              ariaLabel="Sort media assets"
+              leadingIcon={<ArrowUpDown className="w-3.5 h-3.5" />}
+              options={[
+                { value: "newest", label: "Newest First" },
+                { value: "oldest", label: "Oldest First" },
+                { value: "name", label: "Name (A-Z)" },
+                { value: "size", label: "Size (Largest)" },
+              ]}
+            />
           </div>
         </div>
       </div>
@@ -467,6 +488,32 @@ export default function MediaLibraryClient({ initialItems = [] }: MediaLibraryCl
               </div>
             </div>
           ))}
+        </div>
+      )}
+
+      {totalPages > 1 && (
+        <div className="flex items-center justify-between pt-2 border-t border-cocoa-900/10 text-xs text-cocoa-700">
+          <span>
+            Page {page} of {totalPages} ({totalItems} items)
+          </span>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              disabled={page <= 1 || loading}
+              onClick={() => setPage((p) => Math.max(1, p - 1))}
+              className="px-3 py-1.5 rounded-lg border border-cocoa-900/15 bg-cream-50 hover:bg-cream-100 disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
+            >
+              Previous
+            </button>
+            <button
+              type="button"
+              disabled={page >= totalPages || loading}
+              onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+              className="px-3 py-1.5 rounded-lg border border-cocoa-900/15 bg-cream-50 hover:bg-cream-100 disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
+            >
+              Next
+            </button>
+          </div>
         </div>
       )}
 
@@ -575,17 +622,19 @@ export default function MediaLibraryClient({ initialItems = [] }: MediaLibraryCl
                     <label className="block text-xs font-semibold text-cocoa-900 mb-1">
                       Category
                     </label>
-                    <select
+                    <SelectDropdown
                       value={editCategory}
-                      onChange={(e) => setEditCategory(e.target.value as MediaCategory)}
-                      className="w-full px-3 py-2 text-xs rounded-xl border border-cocoa-900/20 bg-cream-100/50 text-cocoa-950 focus:outline-none focus:border-cocoa-900 cursor-pointer"
-                    >
-                      <option value="products">Products</option>
-                      <option value="homepage">Homepage</option>
-                      <option value="offers">Offers</option>
-                      <option value="branding">Branding</option>
-                      <option value="general">General</option>
-                    </select>
+                      onChange={(val) => setEditCategory(val as MediaCategory)}
+                      variant="field"
+                      ariaLabel="Media asset category"
+                      options={[
+                        { value: "products", label: "Products" },
+                        { value: "homepage", label: "Homepage" },
+                        { value: "offers", label: "Offers" },
+                        { value: "branding", label: "Branding" },
+                        { value: "general", label: "General" },
+                      ]}
+                    />
                   </div>
 
                   {/* Where is this image used */}

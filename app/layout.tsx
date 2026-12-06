@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Playfair_Display, Plus_Jakarta_Sans } from "next/font/google";
+import { Playfair_Display, Plus_Jakarta_Sans, Dancing_Script } from "next/font/google";
 import "./globals.css";
 import { Navbar } from "@/components/layout/Navbar";
 import { Footer } from "@/components/layout/Footer";
@@ -18,12 +18,21 @@ import { PageTransition } from "@/components/providers/BrandExperienceProvider";
 const playfair = Playfair_Display({
   variable: "--font-serif",
   subsets: ["latin"],
+  weight: ["400", "500", "600", "700"],
   display: "swap",
 });
 
 const plusJakarta = Plus_Jakarta_Sans({
   variable: "--font-sans",
   subsets: ["latin"],
+  weight: ["400", "500", "600", "700"],
+  display: "swap",
+});
+
+const dancingScript = Dancing_Script({
+  variable: "--font-script",
+  subsets: ["latin"],
+  weight: ["500", "600", "700"],
   display: "swap",
 });
 
@@ -53,7 +62,14 @@ export default async function RootLayout({
   const localBusinessSchema = generateLocalBusinessSchema(settings);
 
   return (
-    <html lang="en" className={`${playfair.variable} ${plusJakarta.variable}`}>
+    <html
+      lang="en"
+      className={`${playfair.variable} ${plusJakarta.variable} ${dancingScript.variable}`}
+    >
+      <head>
+        <link rel="preload" as="image" href="/brand/happiee-cakez-logo.jpg" />
+        <link rel="preload" as="image" href="/brand/splash-brownies.webp" />
+      </head>
       <body className="font-sans antialiased min-h-screen flex flex-col bg-[#FBF9F5] text-[#22100B]">
         {/* Root Organization Structured Data */}
         <JsonLd schema={organizationSchema} />

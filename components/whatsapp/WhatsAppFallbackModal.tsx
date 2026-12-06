@@ -45,9 +45,9 @@ export const WhatsAppFallbackModal: React.FC<WhatsAppFallbackModalProps> = ({
       role="dialog"
       aria-modal="true"
       aria-labelledby="fallback-modal-title"
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-cocoa-950/75 backdrop-blur-xs animate-in fade-in duration-200"
+      className="fixed inset-0 z-[90] flex items-center justify-center p-4 bg-cocoa-950/75 backdrop-blur-xs animate-in fade-in duration-200"
     >
-      <div className="relative w-full max-w-lg bg-cream-50 rounded-3xl p-6 sm:p-8 border border-cocoa-900/20 shadow-boutique space-y-5 animate-in zoom-in-95 duration-200">
+      <div className="relative w-full max-w-lg bg-white rounded-3xl p-6 sm:p-8 border border-cocoa-900/20 shadow-boutique space-y-5 animate-in zoom-in-95 duration-200">
         {/* Close Button */}
         <button
           type="button"

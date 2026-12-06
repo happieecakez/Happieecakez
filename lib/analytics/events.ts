@@ -1,5 +1,5 @@
+import "server-only";
 import { AnalyticsEvent, AnalyticsEventName } from "@/types/analytics";
-import { getSupabaseClient } from "@/lib/supabase/client";
 import { getSupabaseServerClient } from "@/lib/supabase/server";
 
 export { trackClientEvent } from "./client";
@@ -90,11 +90,11 @@ export async function recordServerEvent(params: {
     memoryEvents.pop();
   }
 
-  // 2. Persist to Supabase if configured
-  const supabase = getSupabaseClient();
+  // 2. Persist to Supabase using server-only client if configured
+  const supabase = getSupabaseServerClient();
   if (supabase) {
     try {
-      await supabase.from("analytics_events").insert({
+      const { error } = await supabase.from("analytics_events").insert({
         id: cleanEvent.id,
         event_name: cleanEvent.event_name,
         product_id: cleanEvent.product_id,
@@ -104,6 +104,9 @@ export async function recordServerEvent(params: {
         metadata_safe: cleanEvent.metadata_safe,
         created_at: cleanEvent.created_at,
       });
+      if (error) {
+        console.warn("[analytics] Failed to persist analytics event:", error.code ?? "DB_ERROR");
+      }
     } catch {
       // Non-blocking fallback
     }

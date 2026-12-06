@@ -36,11 +36,10 @@ export const Navbar: React.FC<NavbarProps> = () => {
     const handleScroll = () => {
       setIsScrolled(window.scrollY > 20);
     };
-    window.addEventListener("scroll", handleScroll);
+    window.addEventListener("scroll", handleScroll, { passive: true });
     return () => window.removeEventListener("scroll", handleScroll);
   }, []);
 
-  // Close mobile menu on route change
   useEffect(() => {
     setMobileMenuOpen(false);
   }, [pathname]);
@@ -54,28 +53,31 @@ export const Navbar: React.FC<NavbarProps> = () => {
       className={cn(
         "sticky top-0 z-40 transition-all duration-300 w-full",
         isScrolled
-          ? "bg-parchment-light/95 backdrop-blur-md shadow-soft border-b border-cocoa-900/10 py-2.5"
-          : "bg-parchment-light/80 backdrop-blur-sm border-b border-cocoa-900/5 py-3.5"
+          ? "bg-[#FBF9F5]/95 backdrop-blur-md shadow-soft border-b border-cocoa-900/10 py-2.5"
+          : "bg-[#FBF9F5]/90 backdrop-blur-sm border-b border-cocoa-900/5 py-3.5"
       )}
     >
       <nav
         aria-label="Main Navigation"
-        className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex items-center justify-between"
+        className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-4"
       >
         {/* Official Brand Logo with Tagline */}
         <BrandLogo variant="navbar" showTagline={true} />
 
-        {/* Desktop Navigation Links */}
-        <div className="hidden md:flex items-center gap-8">
+        {/* Desktop Navigation Links (lg+ to prevent 768px tablet overflow) */}
+        <div className="hidden lg:flex items-center gap-7">
           {navLinks.map((link) => {
-            const isActive = pathname === link.href;
+            const isActive =
+              link.href === "/"
+                ? pathname === "/"
+                : pathname?.startsWith(link.href);
             return (
               <Link
                 key={link.href}
                 href={link.href}
                 prefetch={true}
                 className={cn(
-                  "text-sm font-medium tracking-wide transition-colors relative py-1 focus:outline-none focus-visible:ring-2 focus-visible:ring-cocoa-700 rounded-sm",
+                  "text-sm font-medium tracking-wide transition-colors relative py-1 focus:outline-none focus-visible:ring-2 focus-visible:ring-cocoa-700 rounded-sm whitespace-nowrap",
                   isActive
                     ? "text-cocoa-950 font-semibold"
                     : "text-cocoa-800/80 hover:text-cocoa-950"
@@ -91,15 +93,16 @@ export const Navbar: React.FC<NavbarProps> = () => {
         </div>
 
         {/* Desktop WhatsApp Action */}
-        <div className="hidden sm:flex items-center gap-4">
-          <WhatsAppButton size="sm">
+        <div className="hidden lg:flex items-center gap-3 shrink-0">
+          <WhatsAppButton size="sm" variant="secondary">
             Enquire on WhatsApp
           </WhatsAppButton>
         </div>
 
-        {/* Mobile Hamburger Button */}
-        <div className="flex md:hidden items-center gap-2">
+        {/* Mobile / Tablet Hamburger Button */}
+        <div className="flex lg:hidden items-center gap-2">
           <button
+            type="button"
             onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
             className="p-2 text-cocoa-900 hover:bg-cream-200/50 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-cocoa-700"
             aria-expanded={mobileMenuOpen}
@@ -114,19 +117,22 @@ export const Navbar: React.FC<NavbarProps> = () => {
         </div>
       </nav>
 
-      {/* Mobile Drawer Menu */}
+      {/* Mobile & Tablet Drawer Menu */}
       {mobileMenuOpen && (
-        <div className="md:hidden border-t border-cocoa-900/10 bg-parchment-light px-6 py-6 space-y-4 shadow-elevated animate-in fade-in slide-in-from-top-2 duration-200">
-          <div className="flex flex-col space-y-3">
+        <div className="lg:hidden border-t border-cocoa-900/10 bg-[#FBF9F5] px-6 py-6 space-y-4 shadow-elevated">
+          <div className="flex flex-col space-y-2">
             {navLinks.map((link) => {
-              const isActive = pathname === link.href;
+              const isActive =
+                link.href === "/"
+                  ? pathname === "/"
+                  : pathname?.startsWith(link.href);
               return (
                 <Link
                   key={link.href}
                   href={link.href}
                   prefetch={true}
                   className={cn(
-                    "text-base font-medium py-2 px-3 rounded-lg transition-colors",
+                    "text-base font-medium py-2.5 px-3.5 rounded-xl transition-colors",
                     isActive
                       ? "bg-cream-200/80 text-cocoa-950 font-semibold"
                       : "text-cocoa-800 hover:bg-cream-100"
@@ -139,7 +145,7 @@ export const Navbar: React.FC<NavbarProps> = () => {
           </div>
 
           <div className="pt-4 border-t border-cocoa-900/10 flex flex-col gap-3">
-            <WhatsAppButton size="md" className="w-full justify-center">
+            <WhatsAppButton size="md" variant="primary" className="w-full justify-center">
               Enquire on WhatsApp
             </WhatsAppButton>
             <p className="text-center text-xs text-cocoa-700/70 font-serif italic">

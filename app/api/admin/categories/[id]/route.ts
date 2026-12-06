@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { isAdminAuthenticated } from "@/lib/admin/auth";
 import { updateAdminCategory, deleteAdminCategory } from "@/lib/data/adminStore";
 import { recordAuditLog } from "@/lib/security/auditLog";
+import { CategoryUpdateSchema, ResourceIdSchema, readBoundedJson } from "@/lib/security/schemas";
 
 export async function PUT(
   req: NextRequest,
@@ -13,9 +14,26 @@ export async function PUT(
   }
 
   const { id } = await params;
+  const parsedId = ResourceIdSchema.safeParse(id);
+  if (!parsedId.success) {
+    return NextResponse.json({ error: "Invalid category ID" }, { status: 400 });
+  }
+
   try {
-    const body = await req.json();
-    const updated = await updateAdminCategory(id, body);
+    const bodyResult = await readBoundedJson(req);
+    if (!bodyResult.ok) {
+      return NextResponse.json({ error: bodyResult.error }, { status: bodyResult.status });
+    }
+
+    const parsed = CategoryUpdateSchema.safeParse(bodyResult.data);
+    if (!parsed.success) {
+      return NextResponse.json(
+        { error: "Validation failed", errors: parsed.error.format() },
+        { status: 400 }
+      );
+    }
+
+    const updated = await updateAdminCategory(parsedId.data, parsed.data);
     if (!updated) {
       return NextResponse.json({ error: "Category not found" }, { status: 404 });
     }
@@ -23,14 +41,14 @@ export async function PUT(
     await recordAuditLog({
       action: "category_updated",
       resourceType: "category",
-      resourceId: id,
+      resourceId: parsedId.data,
       details: { name: updated.name, active: updated.active },
     });
 
     return NextResponse.json({ success: true, category: updated });
   } catch (err) {
     console.error("[API Admin Categories PUT]", err);
-    return NextResponse.json({ error: err instanceof Error ? err.message : "Failed to update category" }, { status: 500 });
+    return NextResponse.json({ error: "Failed to update category" }, { status: 500 });
   }
 }
 
@@ -60,7 +78,7 @@ export async function DELETE(
     return NextResponse.json({ success: true, message: "Category deleted" });
   } catch (err) {
     console.error("[API Admin Categories DELETE]", err);
-    return NextResponse.json({ error: err instanceof Error ? err.message : "Failed to delete category" }, { status: 500 });
+    return NextResponse.json({ error: "Failed to delete category" }, { status: 500 });
   }
 }
 

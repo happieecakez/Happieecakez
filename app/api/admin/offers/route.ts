@@ -3,6 +3,7 @@ import { z } from "zod";
 import { isAdminAuthenticated } from "@/lib/admin/auth";
 import { getAdminOffers, createAdminOffer } from "@/lib/data/adminStore";
 import { recordAuditLog } from "@/lib/security/auditLog";
+import { readBoundedJson } from "@/lib/security/schemas";
 
 const CreateOfferSchema = z
   .object({
@@ -20,7 +21,11 @@ const CreateOfferSchema = z
     featured: z.boolean().default(false),
     sortOrder: z.number().int().min(1).default(1),
     appliesToAll: z.boolean().default(true),
-    applicableProductIds: z.array(z.string()).optional().default([]),
+    applicableProductIds: z
+      .array(z.string().max(100, "Product ID cannot exceed 100 characters"))
+      .max(200, "Maximum 200 applicable product IDs allowed")
+      .optional()
+      .default([]),
     seoTitle: z.string().max(200).optional().nullable(),
     seoDescription: z.string().max(500).optional().nullable(),
     ogTitle: z.string().max(200).optional().nullable(),
@@ -83,8 +88,12 @@ export async function POST(req: NextRequest) {
   }
 
   try {
-    const body = await req.json();
-    const parsed = CreateOfferSchema.safeParse(body);
+    const bodyResult = await readBoundedJson(req);
+    if (!bodyResult.ok) {
+      return NextResponse.json({ error: bodyResult.error }, { status: bodyResult.status });
+    }
+
+    const parsed = CreateOfferSchema.safeParse(bodyResult.data);
 
     if (!parsed.success) {
       return NextResponse.json(
@@ -105,6 +114,6 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ success: true, offer: created }, { status: 201 });
   } catch (err) {
     console.error("[API Admin Offers POST]", err);
-    return NextResponse.json({ error: err instanceof Error ? err.message : "Failed to create offer" }, { status: 500 });
+    return NextResponse.json({ error: "Failed to create offer" }, { status: 500 });
   }
 }

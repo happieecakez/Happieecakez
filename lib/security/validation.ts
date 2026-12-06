@@ -30,8 +30,38 @@ export function sanitizeObject<T extends Record<string, unknown>>(obj: T): T {
   return result as T;
 }
 
-// ==========================================
-// 1. PUBLIC ENQUIRY VALIDATION SCHEMA
+const CustomizationPrimitiveSchema = z.union([
+  z.string().max(500).transform(sanitizeString),
+  z.number().finite(),
+  z.boolean(),
+  z.null(),
+]);
+
+const CustomizationValueSchema = z.union([
+  CustomizationPrimitiveSchema,
+  z.array(CustomizationPrimitiveSchema).max(30),
+  z
+    .record(z.string().min(1).max(64), CustomizationPrimitiveSchema)
+    .refine((obj) => Object.keys(obj).length <= 20, "Too many nested keys"),
+]);
+
+export const CustomizationDataSchema = z
+  .record(
+    z.string().min(1).max(64),
+    z.union([
+      CustomizationValueSchema,
+      z.array(
+        z.union([
+          CustomizationPrimitiveSchema,
+          z
+            .record(z.string().min(1).max(64), CustomizationPrimitiveSchema)
+            .refine((obj) => Object.keys(obj).length <= 15, "Too many nested keys"),
+        ])
+      ).max(30),
+    ])
+  )
+  .refine((obj) => Object.keys(obj).length <= 30, "Too many customization fields")
+  .refine((obj) => JSON.stringify(obj).length <= 16384, "Customization data too large");
 // ==========================================
 export const enquirySchema = z.object({
   id: z.string().optional(),
@@ -90,8 +120,8 @@ export const enquirySchema = z.object({
     .nullable(),
   offer_id: z.string().max(100).optional().nullable().transform((v) => v || undefined),
   offer_name: z.string().max(150).optional().nullable().transform((v) => (v ? sanitizeString(v) : undefined)),
-  customization_data: z.unknown().optional().nullable(),
-  customization_details: z.unknown().optional().nullable(),
+  customization_data: CustomizationDataSchema.optional().nullable(),
+  customization_details: CustomizationDataSchema.optional().nullable(),
   message: z.string().max(3000).optional().nullable().transform((v) => (v ? sanitizeString(v) : undefined)),
   preferred_date: z.string().max(50).optional().nullable().transform((v) => (v ? sanitizeString(v) : undefined)),
   delivery_type: z.enum(['delivery', 'pickup']).default('delivery').optional(),

@@ -10,10 +10,14 @@ import {
   UrgentEnquiryAlert,
   UpcomingDateGroup,
 } from "@/types/analytics";
-import { getAdminEnquiries, getAdminProducts, getAdminOffers } from "./adminStore";
+import * as adminStore from "./adminStore";
+import { getAdminProducts, getAdminOffers } from "./adminStore";
 import { getRecentAnalyticsEvents } from "@/lib/analytics/events";
 import { getRecentAuditLogs } from "@/lib/security/auditLog";
 import { getSiteSettings } from "./settingsStore";
+
+export const MAX_ANALYTICS_RANGE_DAYS = 366;
+export const MAX_ANALYTICS_ENQUIRIES = 5000;
 
 /**
  * Calculates start and end timestamps in UTC based on timezone and preset
@@ -26,8 +30,12 @@ export function resolveDateRange(
   const end = new Date(now.getTime());
 
   if (filter.preset === "custom" && filter.startDate && filter.endDate) {
-    const start = new Date(`${filter.startDate}T00:00:00.000Z`);
+    let start = new Date(`${filter.startDate}T00:00:00.000Z`);
     const customEnd = new Date(`${filter.endDate}T23:59:59.999Z`);
+    const maxSpanMs = MAX_ANALYTICS_RANGE_DAYS * 24 * 60 * 60 * 1000;
+    if (customEnd.getTime() - start.getTime() > maxSpanMs) {
+      start = new Date(customEnd.getTime() - maxSpanMs);
+    }
     return { start, end: customEnd };
   }
 
@@ -414,8 +422,13 @@ export async function getDashboardAnalytics(
   const settings = await getSiteSettings();
   const timezone = settings.timezone || "Asia/Kolkata";
 
+  const fetchEnquiries =
+    typeof adminStore.getAdminEnquiriesBounded === "function"
+      ? () => adminStore.getAdminEnquiriesBounded(MAX_ANALYTICS_ENQUIRIES)
+      : () => adminStore.getAdminEnquiries();
+
   const [allEnquiries, allProducts, recentLogs] = await Promise.all([
-    getAdminEnquiries(),
+    fetchEnquiries(),
     getAdminProducts(),
     getRecentAuditLogs(10),
   ]);

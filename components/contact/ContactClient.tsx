@@ -4,6 +4,7 @@ import React, { useState } from "react";
 import Link from "next/link";
 import { Phone, Instagram, Clock, MessageCircle, HelpCircle, ChevronRight, Home } from "lucide-react";
 import { SectionHeading } from "@/components/ui/SectionHeading";
+import { BakeryPageBackdrop } from "@/components/layout/BakeryPageBackdrop";
 import { WhatsAppButton } from "@/components/ui/WhatsAppButton";
 import { WhatsAppBulkButton } from "@/components/whatsapp";
 import { SiteSettings } from "@/types/settings";
@@ -18,7 +19,7 @@ export default function ContactClient({ settings }: ContactClientProps) {
   const [message, setMessage] = useState("");
 
   return (
-    <div className="py-12 md:py-20 bg-parchment-light min-h-screen">
+    <BakeryPageBackdrop className="py-12 md:py-20">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         {/* Breadcrumb Navigation */}
         <nav aria-label="Breadcrumb" className="text-xs text-cocoa-700/80 mb-8">
@@ -38,12 +39,17 @@ export default function ContactClient({ settings }: ContactClientProps) {
           </ol>
         </nav>
 
-        <SectionHeading
-          eyebrow="Get in Touch"
-          title="We'd Love to Hear From You"
-          description="Have a question about our brownies, need a custom quote, or want to discuss a bulk celebration order? Reach out directly via WhatsApp or phone."
-          align="center"
-        />
+        <div className="text-center max-w-2xl mx-auto space-y-2">
+          <p className="font-script text-[26px] sm:text-[32px] text-[#B95C44] leading-none">
+            We&apos;re just a message away
+          </p>
+          <SectionHeading
+            eyebrow="Get in Touch"
+            title="We'd Love to Hear From You"
+            description="Have a question about our brownies, need a custom quote, or want to discuss a bulk celebration order? Reach out directly via WhatsApp or phone."
+            align="center"
+          />
+        </div>
 
         <div className="mt-14 grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14">
           {/* Contact Details Cards */}
@@ -213,7 +219,7 @@ export default function ContactClient({ settings }: ContactClientProps) {
             </div>
 
             {/* Visible FAQs */}
-            <div className="bg-cream-50 rounded-2xl p-6 sm:p-8 border border-cocoa-900/10 space-y-5">
+            <div id="faqs" className="bg-cream-50 rounded-2xl p-6 sm:p-8 border border-cocoa-900/10 space-y-5 scroll-mt-24">
               <h3 className="font-serif text-xl text-cocoa-950 font-normal flex items-center gap-2">
                 <HelpCircle className="w-4 h-4 text-cocoa-700" />
                 <span>Frequently Asked Questions</span>
@@ -235,6 +241,6 @@ export default function ContactClient({ settings }: ContactClientProps) {
           </div>
         </div>
       </div>
-    </div>
+    </BakeryPageBackdrop>
   );
 }

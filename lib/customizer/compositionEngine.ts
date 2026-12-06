@@ -200,7 +200,9 @@ const FLAVOUR_IMAGE_MAP: Record<string, string> = {
   "classic-fudge": "/customizer/previews/classic-pure-fudge.jpg",
   "triple-chocolate": "/customizer/flavours/triple-chocolate.jpg",
   "nutella": "/customizer/flavours/nutella.jpg",
+  "biscoff": "/customizer/flavours/biscoff.jpg",
   "lotus-biscoff": "/customizer/flavours/biscoff.jpg",
+  "oreo": "/customizer/flavours/oreo.jpg",
   "oreo-overload": "/customizer/flavours/oreo.jpg",
   "salted-caramel": "/customizer/flavours/salted-caramel.jpg",
   "pistachio": "/customizer/flavours/pistachio.jpg",
@@ -264,6 +266,7 @@ export function resolveBrownieComposition(
   const hasChips = allItemIds.some((id) => id.includes("choc-chips") || id.includes("chocolate-chips"));
   const hasPistachios = allItemIds.some((id) => id.includes("pistachio"));
   const hasAlmonds = allItemIds.some((id) => id.includes("almond"));
+  const hasHazelnuts = allItemIds.some((id) => id.includes("hazelnut"));
   const hasOreo = fid.includes("oreo") || allItemIds.some((id) => id.includes("oreo"));
   const isBrookie = fid.includes("brookie") || styleId.includes("brookie") || allItemIds.some((id) => id.includes("cookie"));
 
@@ -356,9 +359,12 @@ export function resolveBrownieComposition(
   else if ((fid.includes("fudge") || fid.includes("classic") || fid.includes("dark") || fid === "") && hasChips && hasDrizzle && selectedToppingIds.length === 1) {
     shapeDescription = "Classic Fudge Brownie with Chocolate Chips & Ganache";
     baseImageUrl = "/customizer/previews/classic-fudge-chips-ganache.jpg";
-  } else if (hasNutella && hasStrawberries && hasChips && selectedToppingIds.length === 2) {
+  } else if (hasNutella && hasStrawberries) {
     shapeDescription = "Nutella Brownie with Fresh Strawberries & Chocolate Chips";
     baseImageUrl = "/customizer/previews/classic-nutella-strawberries-chips.jpg";
+  } else if (hasNutella && (hasPistachios || hasAlmonds || hasHazelnuts)) {
+    shapeDescription = "Nutella Brownie with Roasted Nuts";
+    baseImageUrl = "/customizer/previews/classic-nutella-pistachio-chips.jpg";
   } else if (hasBiscoff && hasDrizzle && selectedDrizzleId.includes("white") && selectedToppingIds.length <= 1) {
     shapeDescription = "Lotus Biscoff Brownie with Speculoos Crumbs & White Chocolate Drizzle";
     baseImageUrl = "/customizer/previews/classic-biscoff-white-drizzle.jpg";
@@ -368,9 +374,6 @@ export function resolveBrownieComposition(
   } else if (fid.includes("caramel") && selectedDrizzleId.includes("caramel") && selectedToppingIds.length === 0) {
     shapeDescription = "Salted Caramel Brownie with Golden Caramel Drizzle";
     baseImageUrl = "/customizer/previews/classic-salted-caramel-drizzle.jpg";
-  } else if (hasNutella && (hasPistachios || hasAlmonds) && selectedToppingIds.length <= 1) {
-    shapeDescription = "Nutella Brownie with Roasted Nuts";
-    baseImageUrl = "/customizer/previews/classic-nutella-pistachio-chips.jpg";
   } else if (styleId === "slab-brownie" || styleId.includes("slab")) {
     shapeDescription = "Celebration Slab Brownie";
     baseImageUrl = "/customizer/previews/slab-celebration-brownie.jpg";
@@ -381,6 +384,12 @@ export function resolveBrownieComposition(
   else if (FLAVOUR_IMAGE_MAP[flavourId]) {
     shapeDescription = `${currentFlavour?.name || "Artisan"} Brownie`;
     baseImageUrl = FLAVOUR_IMAGE_MAP[flavourId];
+  } else if (currentFlavour?.previewLayerUrl) {
+    shapeDescription = `${currentFlavour.name} Brownie`;
+    baseImageUrl = currentFlavour.previewLayerUrl;
+  } else if (currentFlavour?.image) {
+    shapeDescription = `${currentFlavour.name} Brownie`;
+    baseImageUrl = currentFlavour.image;
   } else {
     shapeDescription = "Classic Fudge Brownie";
     baseImageUrl = "/customizer/previews/classic-pure-fudge.jpg";

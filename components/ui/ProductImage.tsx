@@ -3,6 +3,7 @@
 import React, { useState } from "react";
 import Image from "next/image";
 import { cn } from "@/lib/utils";
+import { normalizeProductImageUrl, isOptimizableRemotePattern } from "@/lib/utils/imageUtils";
 
 interface ProductImageProps {
   src?: string;
@@ -20,7 +21,10 @@ export const ProductImage: React.FC<ProductImageProps> = ({
   priority = false,
 }) => {
   const [hasError, setHasError] = useState(false);
-  const [isLoading, setIsLoading] = useState(true);
+  const [isLoading, setIsLoading] = useState(!priority);
+
+  const safeSrc = normalizeProductImageUrl(src);
+  const isOptimizable = isOptimizableRemotePattern(safeSrc);
 
   const ratioClass = {
     square: "aspect-square",
@@ -36,23 +40,42 @@ export const ProductImage: React.FC<ProductImageProps> = ({
         className
       )}
     >
-      {!hasError && src ? (
+      {!hasError && safeSrc ? (
         <>
-          <Image
-            src={src}
-            alt={alt || "Happiee-Cakez Brownie"}
-            fill
-            priority={priority}
-            sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
-            className={cn(
-              "object-cover transition-transform duration-500 ease-out hover:scale-105",
-              isLoading ? "opacity-0 scale-100" : "opacity-100"
-            )}
-            onLoad={() => setIsLoading(false)}
-            onError={() => setHasError(true)}
-          />
+          {isOptimizable ? (
+            <Image
+              src={safeSrc}
+              alt={alt || "Happiee-Cakez Brownie"}
+              fill
+              priority={priority}
+              sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
+              className={cn(
+                "object-cover transition-transform duration-500 ease-out hover:scale-105",
+                isLoading ? "opacity-0 scale-100" : "opacity-100"
+              )}
+              onLoad={() => setIsLoading(false)}
+              onError={() => setHasError(true)}
+            />
+          ) : (
+            <img
+              src={safeSrc}
+              alt={alt || "Happiee-Cakez Brownie"}
+              loading={priority ? "eager" : "lazy"}
+              decoding="async"
+              className={cn(
+                "w-full h-full object-cover transition-transform duration-500 ease-out hover:scale-105",
+                isLoading ? "opacity-0 scale-100" : "opacity-100"
+              )}
+              onLoad={() => setIsLoading(false)}
+              onError={() => setHasError(true)}
+            />
+          )}
+
           {isLoading && (
-            <div className="absolute inset-0 bg-cream-200 animate-pulse flex items-center justify-center">
+            <div
+              aria-hidden="true"
+              className="absolute inset-0 bg-cream-200 animate-pulse motion-reduce:animate-none flex items-center justify-center"
+            >
               <span className="text-cocoa-700/40 text-xs font-serif italic">Happiee-Cakez</span>
             </div>
           )}

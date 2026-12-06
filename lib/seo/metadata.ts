@@ -249,12 +249,13 @@ export function generateOfferMetadata(
   const brand = settings?.brandName || BRAND_NAME;
   const baseUrl = settings?.canonicalBaseUrl || DEFAULT_SITE_URL;
 
-  const title = offer.seoTitle?.trim() || `${offer.title} | ${brand}`;
+  const safeOfferTitle = offer.title?.trim() || "Special Brownie Offer";
+  const title = offer.seoTitle?.trim() || `${safeOfferTitle} | ${brand}`;
   const rawDesc =
     offer.seoDescription?.trim() ||
     offer.shortDescription?.trim() ||
     offer.description?.trim() ||
-    `Limited-time offer: ${offer.title} from ${brand}. Enquire on WhatsApp.`;
+    `Limited-time offer: ${safeOfferTitle} from ${brand}. Enquire on WhatsApp.`;
   const description = truncateMetaDescription(rawDesc);
 
   const canonicalUrl = offer.canonicalUrl

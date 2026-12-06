@@ -23,5 +23,17 @@
     }
   },
   "include": ["next-env.d.ts", "**/*.ts", "**/*.tsx", ".next/types/**/*.ts"],
-  "exclude": ["node_modules"]
+  "exclude": [
+    "node_modules",
+    "dist",
+    "vite.config.ts",
+    "server",
+    "api",
+    "src/views",
+    "src/shims",
+    "src/App.tsx",
+    "src/main.tsx",
+    "src/context",
+    "src/components"
+  ]
 }

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { isAdminAuthenticated } from "@/lib/admin/auth";
 import { getAdminCategories, createAdminCategory } from "@/lib/data/adminStore";
 import { CategoryInputSchema } from "@/lib/security/validation";
+import { readBoundedJson } from "@/lib/security/schemas";
 import { recordAuditLog } from "@/lib/security/auditLog";
 
 export async function GET() {
@@ -21,8 +22,12 @@ export async function POST(req: NextRequest) {
   }
 
   try {
-    const rawBody = await req.json();
-    const parsed = CategoryInputSchema.safeParse(rawBody);
+    const bodyResult = await readBoundedJson(req);
+    if (!bodyResult.ok) {
+      return NextResponse.json({ error: bodyResult.error }, { status: bodyResult.status });
+    }
+
+    const parsed = CategoryInputSchema.safeParse(bodyResult.data);
 
     if (!parsed.success) {
       return NextResponse.json(
@@ -43,7 +48,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ success: true, category: created }, { status: 201 });
   } catch (err) {
     console.error("[API Admin Categories POST]", err);
-    return NextResponse.json({ error: err instanceof Error ? err.message : "Failed to create category" }, { status: 500 });
+    return NextResponse.json({ error: "Failed to create category" }, { status: 500 });
   }
 }
 

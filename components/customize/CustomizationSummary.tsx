@@ -28,9 +28,6 @@ interface CustomizationSummaryProps {
   occasionOption?: OccasionOption;
   preferredDate?: string;
   specialInstructions?: string;
-  previewImageUrl?: string;
-  previewStatus?: "idle" | "composing" | "generating" | "success" | "fallback";
-  onRequestEnhancedPreview?: () => void;
   onSendWhatsAppEnquiry?: () => void;
   className?: string;
   showVisualPreview?: boolean;
@@ -51,9 +48,6 @@ export const CustomizationSummary: React.FC<CustomizationSummaryProps> = ({
   occasionOption,
   preferredDate,
   specialInstructions,
-  previewImageUrl,
-  previewStatus = "idle",
-  onRequestEnhancedPreview,
   onSendWhatsAppEnquiry,
   className,
   showVisualPreview = true,
@@ -88,9 +82,6 @@ export const CustomizationSummary: React.FC<CustomizationSummaryProps> = ({
           personalisationText={personalisationText}
           occasion={occasionOption}
           quantity={quantity}
-          previewImageUrl={previewImageUrl}
-          previewStatus={previewStatus}
-          onRequestEnhancedPreview={onRequestEnhancedPreview}
           onSendWhatsAppEnquiry={onSendWhatsAppEnquiry}
         />
       )}

@@ -4,6 +4,7 @@ import React, { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { Product, Category } from "@/types/product";
+import { SelectDropdown } from "@/components/ui/SelectDropdown";
 import { slugify } from "@/lib/utils";
 import {
   ArrowLeft,
@@ -349,18 +350,14 @@ export default function ProductForm({
                 >
                   Category Collection <span className="text-rose-600">*</span>
                 </label>
-                <select
+                <SelectDropdown
                   id="product-category"
                   value={categoryId}
-                  onChange={(e) => setCategoryId(e.target.value)}
-                  className="w-full bg-parchment-light border border-cocoa-900/15 rounded-xl px-4 py-2.5 text-xs text-cocoa-950 focus:outline-none focus:ring-2 focus:ring-cocoa-700 transition-all"
-                >
-                  {categories.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.name}
-                    </option>
-                  ))}
-                </select>
+                  onChange={setCategoryId}
+                  variant="field"
+                  ariaLabel="Category Collection"
+                  options={categories.map((c) => ({ value: c.id, label: c.name }))}
+                />
               </div>
             </div>
 

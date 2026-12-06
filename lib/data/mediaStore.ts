@@ -1,5 +1,6 @@
 import { MediaItem, CreateMediaInput, UpdateMediaInput, MediaUsage } from "@/types/media";
 import { getSupabaseServerClient } from "@/lib/supabase/server";
+import { logSupabaseError } from "@/lib/supabase/diagnostics";
 
 // Global in-memory fallback store
 const globalStore = globalThis as unknown as {
@@ -198,23 +199,51 @@ if (!globalStore.__happieeMedia) {
   globalStore.__happieeMedia = [...initialMedia];
 }
 
+export const DEFAULT_MEDIA_PAGE_SIZE = 50;
+export const MAX_MEDIA_PAGE_SIZE = 100;
+
+export interface PaginatedMediaResult {
+  items: MediaItem[];
+  pagination: {
+    page: number;
+    limit: number;
+    total: number;
+    totalPages: number;
+    hasMore: boolean;
+  };
+}
+
 export async function getAdminMedia(filters?: {
   category?: string;
   query?: string;
   search?: string;
   sortBy?: "newest" | "oldest" | "name" | "size";
+  limit?: number;
 }): Promise<MediaItem[]> {
   const supabase = getSupabaseServerClient();
   let results: MediaItem[] = [];
+  const safeMax = Math.max(1, Math.min(filters?.limit || 500, 1000));
 
   if (supabase) {
-    let query = supabase.from("media").select("*").order("created_at", { ascending: false });
-    if (filters?.category && filters.category !== "all") {
-      query = query.eq("category", filters.category);
-    }
-    const { data, error } = await query;
-    if (!error && data && data.length > 0) {
-      results = data.map(mapSupabaseMediaToModel);
+    try {
+      let query = supabase
+        .from("media")
+        .select("*")
+        .order("created_at", { ascending: false })
+        .order("id", { ascending: false })
+        .range(0, safeMax - 1);
+      if (filters?.category && filters.category !== "all") {
+        query = query.eq("category", filters.category);
+      }
+      const { data, error } = await query;
+      if (!error && data && data.length > 0) {
+        results = data.map(mapSupabaseMediaToModel);
+      }
+      if (error) {
+        logSupabaseError("getAdminMedia", error);
+      }
+    } catch (err) {
+      logSupabaseError("getAdminMedia", err);
     }
   }
 
@@ -261,12 +290,91 @@ export async function getAdminMedia(filters?: {
   return results;
 }
 
+export async function getAdminMediaPaginated(filters?: {
+  category?: string;
+  query?: string;
+  search?: string;
+  sortBy?: "newest" | "oldest" | "name" | "size";
+  page?: number;
+  limit?: number;
+}): Promise<PaginatedMediaResult> {
+  const page = Math.max(1, filters?.page || 1);
+  const limit = Math.max(1, Math.min(filters?.limit || DEFAULT_MEDIA_PAGE_SIZE, MAX_MEDIA_PAGE_SIZE));
+  const offset = (page - 1) * limit;
+  const searchTerm = (filters?.search || filters?.query || "").trim();
+  const sortBy = filters?.sortBy || "newest";
+
+  // Direct Supabase range pagination when no client-side fuzzy search is needed
+  const supabase = getSupabaseServerClient();
+  if (supabase && !searchTerm) {
+    try {
+      let query = supabase.from("media").select("*", { count: "exact" });
+      if (filters?.category && filters.category !== "all") {
+        query = query.eq("category", filters.category);
+      }
+      if (sortBy === "oldest") {
+        query = query.order("created_at", { ascending: true }).order("id", { ascending: true });
+      } else if (sortBy === "name") {
+        query = query.order("title", { ascending: true }).order("id", { ascending: true });
+      } else if (sortBy === "size") {
+        query = query.order("size", { ascending: false }).order("id", { ascending: false });
+      } else {
+        query = query.order("created_at", { ascending: false }).order("id", { ascending: false });
+      }
+
+      const { data, count, error } = await query.range(offset, offset + limit - 1);
+      if (!error && data) {
+        const items = data.map(mapSupabaseMediaToModel);
+        const total = typeof count === "number" ? count : offset + items.length;
+        const totalPages = Math.max(1, Math.ceil(total / limit));
+        return {
+          items,
+          pagination: {
+            page,
+            limit,
+            total,
+            totalPages,
+            hasMore: offset + items.length < total,
+          },
+        };
+      }
+      if (error) {
+        logSupabaseError("getAdminMediaPaginated", error);
+      }
+    } catch (err) {
+      logSupabaseError("getAdminMediaPaginated", err);
+    }
+  }
+
+  const allFiltered = await getAdminMedia(filters);
+  const total = allFiltered.length;
+  const items = allFiltered.slice(offset, offset + limit);
+  const totalPages = Math.max(1, Math.ceil(total / limit));
+  return {
+    items,
+    pagination: {
+      page,
+      limit,
+      total,
+      totalPages,
+      hasMore: offset + items.length < total,
+    },
+  };
+}
+
 export async function getAdminMediaById(id: string): Promise<MediaItem | null> {
   const supabase = getSupabaseServerClient();
   if (supabase) {
-    const { data, error } = await supabase.from("media").select("*").eq("id", id).maybeSingle();
-    if (!error && data) {
-      return mapSupabaseMediaToModel(data);
+    try {
+      const { data, error } = await supabase.from("media").select("*").eq("id", id).maybeSingle();
+      if (!error && data) {
+        return mapSupabaseMediaToModel(data);
+      }
+      if (error) {
+        logSupabaseError("getAdminMediaById", error);
+      }
+    } catch (err) {
+      logSupabaseError("getAdminMediaById", err);
     }
   }
 

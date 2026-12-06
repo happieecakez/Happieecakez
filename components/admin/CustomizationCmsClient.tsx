@@ -3,6 +3,7 @@
 import React, { useState } from "react";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
+import { SelectDropdown } from "@/components/ui/SelectDropdown";
 import {
   BrownieStyle,
   CustomizationFlavour,
@@ -520,17 +521,19 @@ export default function CustomizationCmsClient({
                     <label className="font-semibold text-cocoa-900 uppercase text-[10px] tracking-wider block">
                       Topping Category
                     </label>
-                    <select
+                    <SelectDropdown
                       value={newCategory}
-                      onChange={(e) => setNewCategory(e.target.value as ToppingCategory)}
-                      className="w-full bg-parchment-light border border-cocoa-900/15 rounded-xl px-3 py-2 text-cocoa-950 focus:outline-none focus:ring-2 focus:ring-cocoa-700"
-                    >
-                      <option value="nuts">Gourmet Nuts</option>
-                      <option value="crunch">Crunch & Biscuits</option>
-                      <option value="drizzle">Artisanal Drizzle</option>
-                      <option value="spread">Gourmet Spread</option>
-                      <option value="decoration">Festive Decor</option>
-                    </select>
+                      onChange={(val) => setNewCategory(val as ToppingCategory)}
+                      variant="field"
+                      ariaLabel="Topping Category"
+                      options={[
+                        { value: "nuts", label: "Gourmet Nuts" },
+                        { value: "crunch", label: "Crunch & Biscuits" },
+                        { value: "drizzle", label: "Artisanal Drizzle" },
+                        { value: "spread", label: "Gourmet Spread" },
+                        { value: "decoration", label: "Festive Decor" },
+                      ]}
+                    />
                   </div>
 
                   <div className="space-y-1">

@@ -3,8 +3,7 @@ import { getAdminProducts, getAdminCategories, getActiveOffers } from "@/lib/dat
 import { getSiteSettings } from "@/lib/data/settingsStore";
 import { DEFAULT_SITE_URL } from "@/lib/seo/constants";
 
-export const dynamic = "force-dynamic";
-export const revalidate = 0;
+export const revalidate = 300;
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const [settings, allProducts, allCategories, activeOffers] = await Promise.all([

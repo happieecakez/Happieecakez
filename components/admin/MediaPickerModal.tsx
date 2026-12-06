@@ -45,6 +45,8 @@ export default function MediaPickerModal({
   const [selectedItem, setSelectedItem] = useState<MediaItem | null>(null);
   const [selectedCategory, setSelectedCategory] = useState<MediaCategory | "all">(defaultCategory);
   const [searchQuery, setSearchQuery] = useState("");
+  const [page, setPage] = useState(1);
+  const [totalPages, setTotalPages] = useState(1);
   const [uploadError, setUploadError] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -54,11 +56,13 @@ export default function MediaPickerModal({
       const params = new URLSearchParams();
       if (selectedCategory !== "all") params.set("category", selectedCategory);
       if (searchQuery.trim()) params.set("search", searchQuery.trim());
+      params.set("page", String(page));
 
       const res = await fetch(`/api/admin/media?${params.toString()}`);
       const data = await res.json();
-      if (data.success && Array.isArray(data.items)) {
+      if (res.ok && data.success && Array.isArray(data.items)) {
         setItems(data.items);
+        setTotalPages(Math.max(1, Number(data.pagination?.totalPages) || 1));
         if (currentValue) {
           const match = data.items.find((item: MediaItem) => item.url === currentValue);
           if (match) setSelectedItem(match);
@@ -69,7 +73,11 @@ export default function MediaPickerModal({
     } finally {
       setLoading(false);
     }
-  }, [selectedCategory, searchQuery, currentValue]);
+  }, [selectedCategory, searchQuery, page, currentValue]);
+
+  useEffect(() => {
+    setPage(1);
+  }, [selectedCategory, searchQuery]);
 
   useEffect(() => {
     if (isOpen) {
@@ -294,6 +302,29 @@ export default function MediaPickerModal({
           </div>
 
           <div className="flex items-center gap-2">
+            {totalPages > 1 && (
+              <div className="flex items-center gap-1.5 mr-2 text-xs text-cocoa-700">
+                <button
+                  type="button"
+                  disabled={page <= 1 || loading}
+                  onClick={() => setPage((p) => Math.max(1, p - 1))}
+                  className="px-2.5 py-1.5 rounded-lg border border-cocoa-900/15 hover:bg-cocoa-900/5 disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
+                >
+                  Prev
+                </button>
+                <span>
+                  {page}/{totalPages}
+                </span>
+                <button
+                  type="button"
+                  disabled={page >= totalPages || loading}
+                  onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                  className="px-2.5 py-1.5 rounded-lg border border-cocoa-900/15 hover:bg-cocoa-900/5 disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
+                >
+                  Next
+                </button>
+              </div>
+            )}
             <button
               onClick={onClose}
               className="px-4 py-2 rounded-xl text-xs font-medium text-cocoa-800 hover:bg-cocoa-900/5 transition-colors cursor-pointer"

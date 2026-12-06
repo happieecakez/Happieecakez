@@ -1,43 +1,43 @@
 import { NextRequest, NextResponse } from "next/server";
 import { recordServerEvent } from "@/lib/analytics/events";
-import { checkRateLimit, getClientIp } from "@/lib/security/rateLimit";
+import {
+  enforcePolicyRateLimit,
+  createRateLimitExceededResponse,
+} from "@/lib/security/rateLimit";
+import { AnalyticsPostSchema, readBoundedJson } from "@/lib/security/schemas";
 
 export async function POST(req: NextRequest) {
-  const clientIp = getClientIp(req);
-  const rateLimitKey = `analytics:${clientIp}`;
-
-  // Enforce Rate Limiting: 60 events per minute per IP
-  const rateCheck = checkRateLimit(rateLimitKey, 60, 60 * 1000);
+  // Enforce Distributed Rate Limiting: 60 events per minute per IP
+  const rateCheck = await enforcePolicyRateLimit(req, "analytics");
   if (!rateCheck.success) {
-    return NextResponse.json(
-      { success: false, error: "Rate limit exceeded" },
-      {
-        status: 429,
-        headers: {
-          "Retry-After": Math.ceil((rateCheck.resetTime - Date.now()) / 1000).toString(),
-          "X-RateLimit-Limit": rateCheck.limit.toString(),
-          "X-RateLimit-Remaining": "0",
-        },
-      }
-    );
+    return createRateLimitExceededResponse(rateCheck);
   }
 
   try {
-    const rawBody = await req.json();
-    if (!rawBody || typeof rawBody !== "object" || !rawBody.eventName) {
+    const bodyResult = await readBoundedJson(req);
+    if (!bodyResult.ok) {
+      return NextResponse.json(
+        { success: false, error: bodyResult.error },
+        { status: bodyResult.status }
+      );
+    }
+
+    const parsed = AnalyticsPostSchema.safeParse(bodyResult.data);
+    if (!parsed.success) {
       return NextResponse.json(
         { success: false, error: "Invalid event payload" },
         { status: 400 }
       );
     }
 
+    const data = parsed.data;
     const recorded = await recordServerEvent({
-      eventName: String(rawBody.eventName),
-      productId: rawBody.productId ? String(rawBody.productId) : null,
-      offerId: rawBody.offerId ? String(rawBody.offerId) : null,
-      page: rawBody.page ? String(rawBody.page) : "/",
-      source: rawBody.source ? String(rawBody.source) : null,
-      metadata: typeof rawBody.metadata === "object" ? rawBody.metadata : undefined,
+      eventName: data.eventName,
+      productId: data.productId ?? null,
+      offerId: data.offerId ?? null,
+      page: data.page,
+      source: data.source ?? null,
+      metadata: data.metadata,
     });
 
     return NextResponse.json({ success: recorded });

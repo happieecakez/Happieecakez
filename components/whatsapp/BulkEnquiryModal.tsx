@@ -29,7 +29,7 @@ const BulkFormSchema = z.object({
     }, "Please enter a valid 10-digit Indian phone number"),
   eventType: z.string().min(1, "Please select an event type"),
   quantity: z
-    .number({ invalid_type_error: "Quantity must be a number" })
+    .number({ error: "Quantity must be a number" })
     .min(20, "Bulk orders start at 20 portions"),
   preferredDate: z.string().optional(),
   flavour: z.string().optional(),

@@ -1,10 +1,11 @@
 "use client";
 
-import React, { useState, useMemo } from "react";
+import React, { useState, useMemo, useEffect, useRef } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Enquiry, EnquiryStatus } from "@/types/enquiry";
 import { formatWhatsAppNumber } from "@/lib/whatsapp";
+import { SelectDropdown } from "@/components/ui/SelectDropdown";
 import {
   Search,
   MessageSquareText,
@@ -16,8 +17,17 @@ import {
   ChevronRight,
 } from "lucide-react";
 
+interface EnquiryPaginationMeta {
+  page: number;
+  limit: number;
+  total: number;
+  totalPages: number;
+  hasMore: boolean;
+}
+
 interface EnquiryListClientProps {
   initialEnquiries: Enquiry[];
+  initialPagination?: EnquiryPaginationMeta;
 }
 
 const STATUS_CONFIG: Record<
@@ -34,16 +44,71 @@ const STATUS_CONFIG: Record<
 
 export default function EnquiryListClient({
   initialEnquiries,
+  initialPagination,
 }: EnquiryListClientProps) {
   const router = useRouter();
   const [enquiries, setEnquiries] = useState<Enquiry[]>(initialEnquiries);
+  const [pagination, setPagination] = useState<EnquiryPaginationMeta | undefined>(initialPagination);
   const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<string>("all");
   const [typeFilter, setTypeFilter] = useState<string>("all");
   const [sortBy, setSortBy] = useState<"newest" | "oldest" | "preferred_date" | "status">("newest");
-  const [page, setPage] = useState(1);
-  const pageSize = 15;
+  const [page, setPage] = useState(initialPagination?.page || 1);
+  const pageSize = initialPagination?.limit || 15;
+  const [loadingPage, setLoadingPage] = useState(false);
+  const [fetchError, setFetchError] = useState<string | null>(null);
   const [updatingId, setUpdatingId] = useState<string | null>(null);
+  const hasMountedRef = useRef(false);
+
+  const isServerPaginated = Boolean(pagination);
+
+  useEffect(() => {
+    if (!isServerPaginated) return;
+    if (!hasMountedRef.current) {
+      hasMountedRef.current = true;
+      return;
+    }
+
+    let cancelled = false;
+    const timer = setTimeout(async () => {
+      setLoadingPage(true);
+      setFetchError(null);
+      try {
+        const params = new URLSearchParams();
+        params.set("page", String(page));
+        params.set("limit", String(pageSize));
+        if (statusFilter !== "all") params.set("status", statusFilter);
+        if (typeFilter !== "all") params.set("type", typeFilter);
+        if (searchQuery.trim()) params.set("search", searchQuery.trim());
+
+        const res = await fetch(`/api/admin/enquiries?${params.toString()}`);
+        const data = await res.json();
+        if (!cancelled) {
+          if (res.ok && Array.isArray(data.enquiries)) {
+            setEnquiries(data.enquiries);
+            if (data.pagination) {
+              setPagination(data.pagination);
+            }
+          } else {
+            setFetchError(data.error || "Failed to load enquiries.");
+          }
+        }
+      } catch {
+        if (!cancelled) {
+          setFetchError("Failed to load enquiries. Please try again.");
+        }
+      } finally {
+        if (!cancelled) {
+          setLoadingPage(false);
+        }
+      }
+    }, searchQuery.trim() ? 200 : 0);
+
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [isServerPaginated, page, pageSize, statusFilter, typeFilter, searchQuery]);
 
   // Quick status updater
   const handleStatusChange = async (id: string, newStatus: EnquiryStatus) => {
@@ -73,20 +138,22 @@ export default function EnquiryListClient({
   const filteredAndSorted = useMemo(() => {
     const cleanSearch = searchQuery.toLowerCase().trim();
 
-    const filtered = enquiries.filter((item) => {
-      const matchesSearch =
-        cleanSearch === "" ||
-        (item.customer_name && item.customer_name.toLowerCase().includes(cleanSearch)) ||
-        (item.phone && item.phone.includes(cleanSearch)) ||
-        (item.email && item.email.toLowerCase().includes(cleanSearch)) ||
-        (item.message && item.message.toLowerCase().includes(cleanSearch)) ||
-        (item.product_name && item.product_name.toLowerCase().includes(cleanSearch));
+    const filtered = isServerPaginated
+      ? [...enquiries]
+      : enquiries.filter((item) => {
+          const matchesSearch =
+            cleanSearch === "" ||
+            (item.customer_name && item.customer_name.toLowerCase().includes(cleanSearch)) ||
+            (item.phone && item.phone.includes(cleanSearch)) ||
+            (item.email && item.email.toLowerCase().includes(cleanSearch)) ||
+            (item.message && item.message.toLowerCase().includes(cleanSearch)) ||
+            (item.product_name && item.product_name.toLowerCase().includes(cleanSearch));
 
-      const matchesStatus = statusFilter === "all" || item.status === statusFilter;
-      const matchesType = typeFilter === "all" || item.enquiry_type === typeFilter;
+          const matchesStatus = statusFilter === "all" || item.status === statusFilter;
+          const matchesType = typeFilter === "all" || item.enquiry_type === typeFilter;
 
-      return matchesSearch && matchesStatus && matchesType;
-    });
+          return matchesSearch && matchesStatus && matchesType;
+        });
 
     // Sorting
     return filtered.sort((a, b) => {
@@ -106,15 +173,21 @@ export default function EnquiryListClient({
       }
       return 0;
     });
-  }, [enquiries, searchQuery, statusFilter, typeFilter, sortBy]);
+  }, [enquiries, searchQuery, statusFilter, typeFilter, sortBy, isServerPaginated]);
 
   // Pagination calculation
-  const totalCount = filteredAndSorted.length;
-  const totalPages = Math.max(Math.ceil(totalCount / pageSize), 1);
+  const totalCount = isServerPaginated ? (pagination?.total ?? filteredAndSorted.length) : filteredAndSorted.length;
+  const totalPages = isServerPaginated
+    ? Math.max(pagination?.totalPages ?? 1, 1)
+    : Math.max(Math.ceil(totalCount / pageSize), 1);
   const currentPage = Math.min(page, totalPages);
   const startIndex = (currentPage - 1) * pageSize;
-  const endIndex = Math.min(startIndex + pageSize, totalCount);
-  const paginatedEnquiries = filteredAndSorted.slice(startIndex, endIndex);
+  const endIndex = isServerPaginated
+    ? Math.min(startIndex + filteredAndSorted.length, totalCount)
+    : Math.min(startIndex + pageSize, totalCount);
+  const paginatedEnquiries = isServerPaginated
+    ? filteredAndSorted
+    : filteredAndSorted.slice(startIndex, endIndex);
 
   const handleExportCsv = () => {
     const params = new URLSearchParams();
@@ -169,41 +242,47 @@ export default function EnquiryListClient({
 
           {/* Status Filter */}
           <div>
-            <select
+            <SelectDropdown
               value={statusFilter}
-              onChange={(e) => {
-                setStatusFilter(e.target.value);
+              onChange={(val) => {
+                setStatusFilter(val);
                 setPage(1);
               }}
-              className="w-full bg-parchment-light border border-cocoa-900/15 rounded-2xl px-3 py-2 text-xs text-cocoa-950 focus:outline-none focus:ring-2 focus:ring-cocoa-700 transition-all font-medium"
-            >
-              <option value="all">All Statuses ({enquiries.length})</option>
-              <option value="new">New ({enquiries.filter((e) => e.status === "new").length})</option>
-              <option value="contacted">Contacted ({enquiries.filter((e) => e.status === "contacted").length})</option>
-              <option value="interested">Interested ({enquiries.filter((e) => e.status === "interested").length})</option>
-              <option value="confirmed">Confirmed ({enquiries.filter((e) => e.status === "confirmed").length})</option>
-              <option value="completed">Completed ({enquiries.filter((e) => e.status === "completed").length})</option>
-              <option value="cancelled">Cancelled ({enquiries.filter((e) => e.status === "cancelled").length})</option>
-            </select>
+              variant="field"
+              ariaLabel="Filter enquiries by status"
+              className="rounded-2xl py-2"
+              options={[
+                { value: "all", label: `All Statuses (${enquiries.length})` },
+                { value: "new", label: `New (${enquiries.filter((e) => e.status === "new").length})` },
+                { value: "contacted", label: `Contacted (${enquiries.filter((e) => e.status === "contacted").length})` },
+                { value: "interested", label: `Interested (${enquiries.filter((e) => e.status === "interested").length})` },
+                { value: "confirmed", label: `Confirmed (${enquiries.filter((e) => e.status === "confirmed").length})` },
+                { value: "completed", label: `Completed (${enquiries.filter((e) => e.status === "completed").length})` },
+                { value: "cancelled", label: `Cancelled (${enquiries.filter((e) => e.status === "cancelled").length})` },
+              ]}
+            />
           </div>
 
           {/* Type Filter */}
           <div>
-            <select
+            <SelectDropdown
               value={typeFilter}
-              onChange={(e) => {
-                setTypeFilter(e.target.value);
+              onChange={(val) => {
+                setTypeFilter(val);
                 setPage(1);
               }}
-              className="w-full bg-parchment-light border border-cocoa-900/15 rounded-2xl px-3 py-2 text-xs text-cocoa-950 focus:outline-none focus:ring-2 focus:ring-cocoa-700 transition-all font-medium"
-            >
-              <option value="all">All Enquiry Types</option>
-              <option value="product">Product Catalogue</option>
-              <option value="custom">Custom Brownie Builder</option>
-              <option value="offer">Promotional Offer</option>
-              <option value="bulk">Bulk / Celebration</option>
-              <option value="general">General Inquiry</option>
-            </select>
+              variant="field"
+              ariaLabel="Filter enquiries by type"
+              className="rounded-2xl py-2"
+              options={[
+                { value: "all", label: "All Enquiry Types" },
+                { value: "product", label: "Product Catalogue" },
+                { value: "custom", label: "Custom Brownie Builder" },
+                { value: "offer", label: "Promotional Offer" },
+                { value: "bulk", label: "Bulk / Celebration" },
+                { value: "general", label: "General Inquiry" },
+              ]}
+            />
           </div>
         </div>
 
@@ -212,16 +291,18 @@ export default function EnquiryListClient({
           <div className="flex items-center gap-2">
             <ArrowUpDown className="w-3.5 h-3.5 text-cocoa-800" />
             <span>Sort by:</span>
-            <select
+            <SelectDropdown
               value={sortBy}
-              onChange={(e) => setSortBy(e.target.value as typeof sortBy)}
-              className="bg-transparent font-semibold text-cocoa-950 focus:outline-none cursor-pointer"
-            >
-              <option value="newest">Newest First</option>
-              <option value="oldest">Oldest First</option>
-              <option value="preferred_date">Preferred Date</option>
-              <option value="status">Status</option>
-            </select>
+              onChange={(val) => setSortBy(val as typeof sortBy)}
+              variant="inline"
+              ariaLabel="Sort enquiries"
+              options={[
+                { value: "newest", label: "Newest First" },
+                { value: "oldest", label: "Oldest First" },
+                { value: "preferred_date", label: "Preferred Date" },
+                { value: "status", label: "Status" },
+              ]}
+            />
           </div>
 
           <div className="flex items-center gap-4">
@@ -232,7 +313,7 @@ export default function EnquiryListClient({
             <div className="flex items-center gap-1">
               <button
                 onClick={() => setPage((p) => Math.max(p - 1, 1))}
-                disabled={currentPage <= 1}
+                disabled={currentPage <= 1 || loadingPage}
                 className="p-1 rounded-lg border border-cocoa-900/10 hover:bg-parchment-medium disabled:opacity-30 transition-colors"
               >
                 <ChevronLeft className="w-4 h-4" />
@@ -240,7 +321,7 @@ export default function EnquiryListClient({
               <span className="font-mono text-xs px-2">{currentPage} / {totalPages}</span>
               <button
                 onClick={() => setPage((p) => Math.min(p + 1, totalPages))}
-                disabled={currentPage >= totalPages}
+                disabled={currentPage >= totalPages || loadingPage}
                 className="p-1 rounded-lg border border-cocoa-900/10 hover:bg-parchment-medium disabled:opacity-30 transition-colors"
               >
                 <ChevronRight className="w-4 h-4" />
@@ -248,6 +329,9 @@ export default function EnquiryListClient({
             </div>
           </div>
         </div>
+        {fetchError && (
+          <p className="text-xs text-rose-700 font-medium">{fetchError}</p>
+        )}
       </div>
 
       {/* Enquiries Table */}
@@ -337,21 +421,24 @@ export default function EnquiryListClient({
 
                       {/* Status Selector */}
                       <td className="py-3.5 px-4 whitespace-nowrap">
-                        <select
+                        <SelectDropdown
                           value={item.status}
                           disabled={updatingId === item.id}
-                          onChange={(e) =>
-                            handleStatusChange(item.id, e.target.value as EnquiryStatus)
+                          onChange={(val) =>
+                            handleStatusChange(item.id, val as EnquiryStatus)
                           }
-                          className={`text-[11px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-xl border ${statusInfo.bg} ${statusInfo.text} ${statusInfo.border} focus:outline-none cursor-pointer transition-all`}
-                        >
-                          <option value="new">New Lead</option>
-                          <option value="contacted">Contacted</option>
-                          <option value="interested">Interested</option>
-                          <option value="confirmed">Confirmed</option>
-                          <option value="completed">Completed</option>
-                          <option value="cancelled">Cancelled</option>
-                        </select>
+                          variant="compact"
+                          ariaLabel={`Status for ${item.customer_name || "enquiry"}`}
+                          className={`text-[11px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-xl border ${statusInfo.bg} ${statusInfo.text} ${statusInfo.border}`}
+                          options={[
+                            { value: "new", label: "New Lead" },
+                            { value: "contacted", label: "Contacted" },
+                            { value: "interested", label: "Interested" },
+                            { value: "confirmed", label: "Confirmed" },
+                            { value: "completed", label: "Completed" },
+                            { value: "cancelled", label: "Cancelled" },
+                          ]}
+                        />
                       </td>
 
                       {/* Received Date */}

@@ -2,7 +2,8 @@ import React from "react";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import Link from "next/link";
-import { getOfferBySlug, getAdminProducts, getOfferStatus } from "@/lib/data/adminStore";
+import { getOfferBySlug, getOfferStatus } from "@/lib/data/adminStore";
+import { getProducts } from "@/lib/data/products";
 import { WhatsAppOfferButton } from "@/components/whatsapp";
 import { ProductCard } from "@/components/products/ProductCard";
 import { RibbonBow } from "@/components/ui/BrandFlourishes";
@@ -30,13 +31,7 @@ export async function generateMetadata({
   ]);
 
   if (!offer) {
-    return {
-      title: "Offer Not Found | Happiee-Cakez",
-      robots: {
-        index: false,
-        follow: false,
-      },
-    };
+    notFound();
   }
 
   return generateOfferMetadata(offer, settings);
@@ -46,7 +41,7 @@ export default async function OfferDetailPage({ params }: OfferDetailPageProps) 
   const { slug } = await params;
   const [offer, allProducts, settings] = await Promise.all([
     getOfferBySlug(slug),
-    getAdminProducts(),
+    getProducts(),
     getSiteSettings(),
   ]);
 
@@ -57,11 +52,13 @@ export default async function OfferDetailPage({ params }: OfferDetailPageProps) 
   const breadcrumbSchema = generateBreadcrumbSchema(
     [
       { name: "Home", url: "/" },
-      { name: "Brownies", url: "/brownies" },
+      { name: "Offers", url: "/offers" },
       { name: offer.title, url: `/offers/${offer.slug}` },
     ],
     settings.canonicalBaseUrl
   );
+
+  const heroBannerImage = offer.bannerImage?.trim() || "/customizer/styles/brownie-box.jpg";
 
   const status = getOfferStatus(offer);
   const isExpired = status === "expired";
@@ -102,10 +99,10 @@ export default async function OfferDetailPage({ params }: OfferDetailPageProps) 
           </Link>
           <span>/</span>
           <Link
-            href="/brownies"
+            href="/offers"
             className="hover:text-cocoa-950 transition-colors"
           >
-            Brownies
+            Offers
           </Link>
           <span>/</span>
           <span className="text-cocoa-950 font-medium truncate max-w-xs">
@@ -153,28 +150,24 @@ export default async function OfferDetailPage({ params }: OfferDetailPageProps) 
           /* Active / Scheduled Offer Experience */
           <div className="space-y-12">
             {/* Offer Hero Showcase */}
-            <div className="bg-parchment-light rounded-3xl border-2 border-cocoa-900/15 overflow-hidden shadow-elevated grid grid-cols-1 lg:grid-cols-12 items-center">
-              {/* Optional Hero Image */}
-              {offer.bannerImage && (
-                <div className="lg:col-span-6 relative h-64 sm:h-80 lg:h-full min-h-[360px] bg-cream-200">
-                  <BoutiqueImage
-                    src={offer.bannerImage}
-                    alt={offer.title}
-                    fill
-                    className="object-cover"
-                    sizes="(max-width: 1024px) 100vw, 50vw"
-                  />
-                  <div className="absolute inset-0 bg-gradient-to-t from-cocoa-950/40 via-transparent to-transparent" />
-                </div>
-              )}
+            <div className="bg-parchment-light rounded-3xl border-2 border-cocoa-900/15 overflow-hidden shadow-elevated grid grid-cols-1 lg:grid-cols-12 items-stretch">
+              {/* Hero Image (uses fallback local brownie-box photo if bannerImage is absent) */}
+              <div className="lg:col-span-6 relative h-64 sm:h-80 lg:h-full min-h-[260px] sm:min-h-[320px] lg:min-h-[360px] bg-cream-200">
+                <BoutiqueImage
+                  src={heroBannerImage}
+                  alt={offer.title}
+                  fill
+                  priority
+                  containerClassName="w-full h-full min-h-[260px] sm:min-h-[320px] lg:min-h-[360px]"
+                  className="object-cover"
+                  sizes="(max-width: 1024px) 100vw, 50vw"
+                />
+                <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-cocoa-950/40 via-transparent to-transparent" />
+              </div>
 
               {/* Offer Narrative */}
-              <div
-                className={`${
-                  offer.bannerImage ? "lg:col-span-6" : "lg:col-span-12 max-w-3xl mx-auto text-center"
-                } p-8 sm:p-12 space-y-6`}
-              >
-                <div className={`flex flex-wrap items-center gap-2 ${!offer.bannerImage ? "justify-center" : ""}`}>
+              <div className="lg:col-span-6 p-8 sm:p-12 space-y-6 flex flex-col justify-center">
+                <div className="flex flex-wrap items-center gap-2">
                   <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-blush-200 text-cocoa-950 text-xs font-bold uppercase tracking-wider shadow-2xs">
                     <Sparkles className="w-3.5 h-3.5 text-blush-700" />
                     <span>{discountLabel}</span>
