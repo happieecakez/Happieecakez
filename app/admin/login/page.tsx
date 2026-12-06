@@ -39,8 +39,9 @@ function LoginFormContent() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!password.trim()) {
-      setError("Please enter your admin credentials.");
+    const trimmedEmail = email.trim();
+    if (!trimmedEmail || !password) {
+      setError("Please enter your admin email and password.");
       return;
     }
 
@@ -52,9 +53,8 @@ function LoginFormContent() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          email: email.trim() || undefined,
-          password: password.trim(),
-          passcode: password.trim(),
+          email: trimmedEmail,
+          password: password,
         }),
       });
 
@@ -88,6 +88,7 @@ function LoginFormContent() {
             <input
               id="admin-email"
               type="email"
+              required
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder="admin@happiee-cakez.com"
@@ -110,6 +111,7 @@ function LoginFormContent() {
             <input
               id="admin-password"
               type={showPassword ? "text" : "password"}
+              required
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               placeholder="Enter admin password"
