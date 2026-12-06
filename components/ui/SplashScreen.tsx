@@ -4,14 +4,15 @@ import React, { useState, useEffect, useRef, useCallback } from "react";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
 
-const MIN_DISPLAY_MS = 2800;
-const MAX_WAIT_MS = 4000;
-const FADE_OUT_MS = 450;
+const MIN_DISPLAY_MS = 950;
+const MAX_WAIT_MS = 1600;
+const FADE_OUT_MS = 300;
+const SPLASH_SESSION_KEY = "hc_splash_seen";
 
 export const SplashScreen: React.FC = () => {
   const pathname = usePathname();
-  const isAdminRoute = pathname?.startsWith("/admin") ?? false;
-  const [isVisible, setIsVisible] = useState(!isAdminRoute);
+  const isHomeRoute = pathname === "/";
+  const [isVisible, setIsVisible] = useState(false);
   const [isFadingOut, setIsFadingOut] = useState(false);
   const [displayProgress, setDisplayProgress] = useState(0);
 
@@ -24,6 +25,9 @@ export const SplashScreen: React.FC = () => {
   const dismissSplash = useCallback(() => {
     if (dismissedRef.current) return;
     dismissedRef.current = true;
+    try {
+      sessionStorage.setItem(SPLASH_SESSION_KEY, "1");
+    } catch {}
     setIsFadingOut(true);
     if (typeof window !== "undefined") {
       window.dispatchEvent(new CustomEvent("happiee:splash-done"));
@@ -50,18 +54,26 @@ export const SplashScreen: React.FC = () => {
   }, [isVisible]);
 
   useEffect(() => {
-    // Never show splash on admin routes, and never replay after already dismissed in this document load
-    if (isAdminRoute || dismissedRef.current) {
+    // Only show splash on homepage on initial session visit; never block subpages (/contact, /faq, /brownies, /admin)
+    if (!isHomeRoute || dismissedRef.current) {
       return;
     }
+
+    try {
+      if (sessionStorage.getItem(SPLASH_SESSION_KEY) === "1") {
+        dismissedRef.current = true;
+        return;
+      }
+    } catch {}
 
     const mediaQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
     if (mediaQuery.matches) {
       dismissedRef.current = true;
-      setIsVisible(false);
       window.dispatchEvent(new CustomEvent("happiee:splash-done"));
       return;
     }
+
+    setIsVisible(true);
 
     targetProgressRef.current = 20;
 
@@ -190,7 +202,7 @@ export const SplashScreen: React.FC = () => {
       window.removeEventListener("load", handleWindowLoad);
       window.removeEventListener("keydown", handleKeyDown);
     };
-  }, [isAdminRoute, dismissSplash]);
+  }, [isHomeRoute, dismissSplash]);
 
   if (!isVisible) return null;
 

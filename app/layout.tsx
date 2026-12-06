@@ -3,7 +3,6 @@ import { Playfair_Display, Plus_Jakarta_Sans, Dancing_Script } from "next/font/g
 import "./globals.css";
 import { Navbar } from "@/components/layout/Navbar";
 import { Footer } from "@/components/layout/Footer";
-import { OfferBanner } from "@/components/layout/OfferBanner";
 import { WhatsAppButton } from "@/components/ui/WhatsAppButton";
 import { getSiteSettings } from "@/lib/data/settingsStore";
 import { generatePageMetadata } from "@/lib/seo/metadata";
@@ -18,21 +17,18 @@ import { PageTransition } from "@/components/providers/BrandExperienceProvider";
 const playfair = Playfair_Display({
   variable: "--font-serif",
   subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
   display: "swap",
 });
 
 const plusJakarta = Plus_Jakarta_Sans({
   variable: "--font-sans",
   subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
   display: "swap",
 });
 
 const dancingScript = Dancing_Script({
   variable: "--font-script",
   subsets: ["latin"],
-  weight: ["500", "600", "700"],
   display: "swap",
 });
 
@@ -66,10 +62,6 @@ export default async function RootLayout({
       lang="en"
       className={`${playfair.variable} ${plusJakarta.variable} ${dancingScript.variable}`}
     >
-      <head>
-        <link rel="preload" as="image" href="/brand/happiee-cakez-logo.jpg" />
-        <link rel="preload" as="image" href="/brand/splash-brownies.webp" />
-      </head>
       <body className="font-sans antialiased min-h-screen flex flex-col bg-[#FBF9F5] text-[#22100B]">
         {/* Root Organization Structured Data */}
         <JsonLd schema={organizationSchema} />
@@ -87,9 +79,6 @@ export default async function RootLayout({
 
         {/* Session-based branded opening splash screen */}
         <SplashScreen />
-
-        {/* Top Fresh Batch Announcement Bar - PERSISTENT */}
-        <OfferBanner />
 
         {/* Global Navigation - PERSISTENT */}
         <Navbar settings={settings} />

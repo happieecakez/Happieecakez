@@ -2,7 +2,6 @@ import React from "react";
 import { Route, Routes, useLocation } from "react-router-dom";
 import { AppDataProvider, useAppData } from "@/src/context/AppDataContext";
 import { SplashScreen } from "@/components/ui/SplashScreen";
-import { OfferBanner } from "@/components/layout/OfferBanner";
 import { Navbar } from "@/components/layout/Navbar";
 import { Footer } from "@/components/layout/Footer";
 import { WhatsAppButton } from "@/components/ui/WhatsAppButton";
@@ -113,7 +112,6 @@ const AppShell: React.FC = () => {
 
       <SplashScreen />
 
-      {!isAdmin && <OfferBanner />}
       {!isAdmin && <Navbar settings={settings} />}
 
       <main id="main-content" className="flex-1 flex flex-col">

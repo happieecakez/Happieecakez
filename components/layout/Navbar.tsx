@@ -34,8 +34,10 @@ export const Navbar: React.FC<NavbarProps> = () => {
 
   useEffect(() => {
     const handleScroll = () => {
-      setIsScrolled(window.scrollY > 20);
+      const next = window.scrollY > 20;
+      setIsScrolled((prev) => (prev === next ? prev : next));
     };
+    handleScroll();
     window.addEventListener("scroll", handleScroll, { passive: true });
     return () => window.removeEventListener("scroll", handleScroll);
   }, []);
@@ -51,10 +53,10 @@ export const Navbar: React.FC<NavbarProps> = () => {
   return (
     <header
       className={cn(
-        "sticky top-0 z-40 transition-all duration-300 w-full",
+        "sticky top-0 z-40 transition-shadow duration-200 w-full py-3",
         isScrolled
-          ? "bg-[#FBF9F5]/95 backdrop-blur-md shadow-soft border-b border-cocoa-900/10 py-2.5"
-          : "bg-[#FBF9F5]/90 backdrop-blur-sm border-b border-cocoa-900/5 py-3.5"
+          ? "bg-[#FBF9F5]/95 shadow-soft border-b border-cocoa-900/10"
+          : "bg-[#FBF9F5] border-b border-cocoa-900/5"
       )}
     >
       <nav
@@ -119,7 +121,7 @@ export const Navbar: React.FC<NavbarProps> = () => {
 
       {/* Mobile & Tablet Drawer Menu */}
       {mobileMenuOpen && (
-        <div className="lg:hidden border-t border-cocoa-900/10 bg-[#FBF9F5] px-6 py-6 space-y-4 shadow-elevated">
+        <div className="lg:hidden border-t border-cocoa-900/10 bg-[#FBF9F5] px-6 py-6 space-y-4 shadow-elevated animate-hc-fade-down">
           <div className="flex flex-col space-y-2">
             {navLinks.map((link) => {
               const isActive =

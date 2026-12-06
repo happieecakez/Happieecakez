@@ -1,4 +1,5 @@
 import React from "react";
+import Image from "next/image";
 import { cn } from "@/lib/utils";
 
 type BackdropVariant = "page-frame" | "customize" | "offers";
@@ -17,7 +18,7 @@ interface BakeryPageBackdropProps {
 
 /**
  * Consistent warm cream/peach backdrop using the custom-generated
- * bakery edge-frame background assets.
+ * bakery edge-frame background assets served via next/image for mobile WebP/AVIF.
  */
 export const BakeryPageBackdrop: React.FC<BakeryPageBackdropProps> = ({
   children,
@@ -29,11 +30,18 @@ export const BakeryPageBackdrop: React.FC<BakeryPageBackdropProps> = ({
   return (
     <div
       className={cn(
-        "relative min-h-screen bg-[#FBF9F5] bg-no-repeat bg-cover bg-center overflow-x-hidden",
+        "relative min-h-screen bg-[#FBF9F5] overflow-x-hidden",
         className
       )}
-      style={{ backgroundImage: `url('${imageUrl}')` }}
     >
+      <Image
+        src={imageUrl}
+        alt=""
+        fill
+        sizes="100vw"
+        quality={60}
+        className="object-cover object-center pointer-events-none select-none"
+      />
       {/* Soft central readability veil */}
       <div
         aria-hidden="true"

@@ -8,6 +8,7 @@ import { HomeCollectionSection } from "@/components/home/HomeCollectionSection";
 import { CustomizationSection } from "@/components/home/CustomizationSection";
 import { OccasionsSection } from "@/components/home/OccasionsSection";
 import { WhatsAppCTASection } from "@/components/home/WhatsAppCTASection";
+import { FadeUp } from "@/components/ui/FadeUp";
 import { generatePageMetadata } from "@/lib/seo/metadata";
 
 export const revalidate = 30;
@@ -36,28 +37,36 @@ export default async function HomePage() {
       {(homepage.hero?.active ?? true) && <Hero data={homepage.hero} />}
 
       {(homepage.collection?.active ?? true) && (
-        <HomeCollectionSection
-          products={products}
-          categories={categories}
-          eyebrow={homepage.collection?.eyebrow || "Our Signature Range"}
-          title={homepage.collection?.title || "Our Brownie Collection"}
-          description={
-            homepage.collection?.description ||
-            "From classic fudgy to unique flavours, discover brownies that make every bite special."
-          }
-        />
+        <FadeUp>
+          <HomeCollectionSection
+            products={products}
+            categories={categories}
+            eyebrow={homepage.collection?.eyebrow || "Our Signature Range"}
+            title={homepage.collection?.title || "Our Brownie Collection"}
+            description={
+              homepage.collection?.description ||
+              "From classic fudgy to unique flavours, discover brownies that make every bite special."
+            }
+          />
+        </FadeUp>
       )}
 
       {(homepage.customization?.active ?? true) && (
-        <CustomizationSection data={homepage.customization} />
+        <FadeUp>
+          <CustomizationSection data={homepage.customization} />
+        </FadeUp>
       )}
 
       {(homepage.occasions?.active ?? true) && (
-        <OccasionsSection data={homepage.occasions} />
+        <FadeUp>
+          <OccasionsSection data={homepage.occasions} />
+        </FadeUp>
       )}
 
       {(homepage.whatsappCta?.active ?? true) && (
-        <WhatsAppCTASection data={homepage.whatsappCta} />
+        <FadeUp>
+          <WhatsAppCTASection data={homepage.whatsappCta} />
+        </FadeUp>
       )}
     </>
   );

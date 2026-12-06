@@ -37,7 +37,7 @@ export default function OfferCard({ offer, compact = false }: OfferCardProps) {
           />
           <div className="absolute inset-0 bg-gradient-to-t from-cocoa-950/60 via-transparent to-transparent" />
           <div className="absolute bottom-3 left-3">
-            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-cream-50/95 backdrop-blur-xs text-cocoa-950 text-xs font-bold uppercase tracking-wider shadow-xs">
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-cream-50/95 text-cocoa-950 text-xs font-bold uppercase tracking-wider shadow-xs">
               <Sparkles className="w-3 h-3 text-blush-700" />
               <span>{discountLabel}</span>
             </span>

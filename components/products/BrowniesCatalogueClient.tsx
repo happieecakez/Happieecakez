@@ -294,7 +294,7 @@ export default function BrowniesCatalogueClient({
 
         {/* Product Grid */}
         {filteredProducts.length > 0 ? (
-          <div className="mt-8 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+          <div className="mt-7 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
             {filteredProducts.map((product, index) => {
               const offer = getProductOffer(product.id);
               const discountLabel = offer

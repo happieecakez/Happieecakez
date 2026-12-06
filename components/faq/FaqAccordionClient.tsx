@@ -76,7 +76,7 @@ export const FaqAccordionClient: React.FC<FaqAccordionClientProps> = ({
                       id={panelId}
                       role="region"
                       aria-labelledby={btnId}
-                      className="pt-1 pb-2 pr-6 font-sans text-sm text-[#321B15]/85 leading-relaxed"
+                      className="pt-1 pb-2 pr-6 font-sans text-sm text-[#321B15]/85 leading-relaxed animate-hc-fade-down"
                     >
                       {item.answer}
                     </div>
