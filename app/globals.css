@@ -84,4 +84,22 @@
     opacity: 1 !important;
     transform: none !important;
   }
+
+  html.hc-splash-pending body > *:not([data-hc-splash]) {
+    opacity: 1;
+    animation: none;
+  }
+}
+
+/* Initial splash rendering guard: prevents SSR hero flash before SplashScreen hydrates.
+   Automatically falls back to visible after 1.8s if JS fails to execute. */
+@keyframes hc-splash-guard-fallback {
+  to {
+    opacity: 1;
+  }
+}
+
+html.hc-splash-pending body > *:not([data-hc-splash]) {
+  opacity: 0;
+  animation: hc-splash-guard-fallback 0s linear 1.8s forwards;
 }

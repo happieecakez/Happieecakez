@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Script from "next/script";
 import { Playfair_Display, Plus_Jakarta_Sans, Dancing_Script } from "next/font/google";
 import "./globals.css";
 import { Navbar } from "@/components/layout/Navbar";
@@ -61,8 +62,16 @@ export default async function RootLayout({
     <html
       lang="en"
       className={`${playfair.variable} ${plusJakarta.variable} ${dancingScript.variable}`}
+      suppressHydrationWarning
     >
       <body className="font-sans antialiased min-h-screen flex flex-col bg-[#FBF9F5] text-[#22100B]">
+        <Script
+          id="hc-splash-guard"
+          strategy="beforeInteractive"
+          dangerouslySetInnerHTML={{
+            __html: `(function(){try{if(window.location.pathname==="/"&&sessionStorage.getItem("hc_splash_seen")!=="1"&&!window.matchMedia("(prefers-reduced-motion: reduce)").matches){document.documentElement.classList.add("hc-splash-pending");}}catch(e){}})();`,
+          }}
+        />
         {/* Root Organization Structured Data */}
         <JsonLd schema={organizationSchema} />
 

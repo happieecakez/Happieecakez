@@ -1,8 +1,11 @@
 "use client";
 
-import React, { useState, useEffect, useRef, useCallback } from "react";
+import React, { useState, useEffect, useLayoutEffect, useRef, useCallback } from "react";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
+
+const useIsomorphicLayoutEffect =
+  typeof window !== "undefined" ? useLayoutEffect : useEffect;
 
 const MIN_DISPLAY_MS = 950;
 const MAX_WAIT_MS = 1600;
@@ -44,24 +47,41 @@ export const SplashScreen: React.FC = () => {
   }, []);
 
   // Lock background scroll while splash overlay is visible so underlying page scrollbars don't show
-  useEffect(() => {
+  useIsomorphicLayoutEffect(() => {
     if (!isVisible) return;
     const prevOverflow = document.documentElement.style.overflow;
     document.documentElement.style.overflow = "hidden";
+    document.documentElement.classList.remove("hc-splash-pending");
     return () => {
       document.documentElement.style.overflow = prevOverflow;
     };
   }, [isVisible]);
 
-  useEffect(() => {
+  useIsomorphicLayoutEffect(() => {
     // Only show splash on homepage on initial session visit; never block subpages (/contact, /faq, /brownies, /admin)
-    if (!isHomeRoute || dismissedRef.current) {
+    if (!isHomeRoute) {
+      document.documentElement.classList.remove("hc-splash-pending");
+      if (fadeTimerRef.current) {
+        clearTimeout(fadeTimerRef.current);
+        fadeTimerRef.current = null;
+      }
+      setIsVisible(false);
+      setIsFadingOut(false);
+      setDisplayProgress(0);
+      currentProgressRef.current = 0;
+      targetProgressRef.current = 20;
+      return;
+    }
+
+    if (dismissedRef.current) {
+      document.documentElement.classList.remove("hc-splash-pending");
       return;
     }
 
     try {
       if (sessionStorage.getItem(SPLASH_SESSION_KEY) === "1") {
         dismissedRef.current = true;
+        document.documentElement.classList.remove("hc-splash-pending");
         return;
       }
     } catch {}
@@ -69,6 +89,7 @@ export const SplashScreen: React.FC = () => {
     const mediaQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
     if (mediaQuery.matches) {
       dismissedRef.current = true;
+      document.documentElement.classList.remove("hc-splash-pending");
       window.dispatchEvent(new CustomEvent("happiee:splash-done"));
       return;
     }
@@ -77,6 +98,7 @@ export const SplashScreen: React.FC = () => {
 
     targetProgressRef.current = 20;
 
+    let cancelled = false;
     const startTime = performance.now();
     let minDurationDone = false;
     let fontsDone = false;
@@ -84,6 +106,7 @@ export const SplashScreen: React.FC = () => {
     let windowDone = document.readyState === "complete";
 
     const recomputeTarget = () => {
+      if (cancelled) return;
       let next = 20;
       if (fontsDone) next += 25;
       if (imagesDone) next += 30;
@@ -195,10 +218,14 @@ export const SplashScreen: React.FC = () => {
     window.addEventListener("keydown", handleKeyDown);
 
     return () => {
+      cancelled = true;
       clearTimeout(minTimer);
       clearTimeout(safetyTimer);
       if (completeTimer) clearTimeout(completeTimer);
-      if (rafRef.current !== null) cancelAnimationFrame(rafRef.current);
+      if (rafRef.current !== null) {
+        cancelAnimationFrame(rafRef.current);
+        rafRef.current = null;
+      }
       window.removeEventListener("load", handleWindowLoad);
       window.removeEventListener("keydown", handleKeyDown);
     };
@@ -209,6 +236,7 @@ export const SplashScreen: React.FC = () => {
   return (
     <div
       key="happiee-splash-screen"
+      data-hc-splash="true"
       onClick={dismissSplash}
       role="status"
       aria-live="polite"
